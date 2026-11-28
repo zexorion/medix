@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+
+  /* ── الأسطح ── */
+  --bg: #ffffff;
+  --bg-soft: #fbfaf9;
+  --field: #f6f3f1;
+  --field-2: #efe8e2;
+  --surface: #ffffff;
+  --line: #e8e2da;
+  --line-strong: #d3cbc2;
+
+  /* ── النص ── */
+  --ink: #141414;
+  --body: #4b4650;
+  --muted: #7a737f;
+  --faint: #a29ba8;
+
+  /* ── الإشارة واللون الأساسي الطبي (Medical Green) ── */
+  --signal: #10b981;
+  --signal-strong: #059669;
+  --signal-tint: #d1fae5;
+  --signal-ink: #064e3b;
+
+  /* ── الشرارة ── */
+  --spark: #cde22e;
+  --spark-strong: #b3c71a;
+  --orange: #fc6d1e;
+  --sky: #82c8f0;
+
+  /* ── دوك النافبار ── */
+  --dock: #ffffff;
+  --dock-elev: #f7f4f2;
+  --dock-line: #e8e2da;
+  --dock-fg: #141414;
+  --dock-muted: #7a737f;
+
+  /* ── الحالات ── */
+  --ok: #16a34a;
+  --danger: #dc2626;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0e0e11;
+  --bg-soft: #121217;
+  --field: #18181f;
+  --field-2: #22222c;
+  --surface: #16161b;
+  --line: #26262e;
+  --line-strong: #383842;
+
+  --ink: #f2f0f5;
+  --body: #c4bfd0;
+  --muted: #8b8595;
+  --faint: #625d6d;
+
+  --signal: #10b981;
+  --signal-strong: #34d399;
+  --signal-tint: #064e3b;
+  --signal-ink: #ecfdf5;
+
+  --spark: #d2e534;
+  --spark-strong: #e4f25c;
+  --orange: #fb923c;
+  --sky: #38bdf8;
+
+  --dock: #141419;
+  --dock-elev: #1e1e25;
+  --dock-line: #2e2e38;
+  --dock-fg: #f2f0f5;
+  --dock-muted: #948ea0;
+
+  --ok: #4ade80;
+  --danger: #f87171;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-soft: var(--bg-soft);
+  --color-field: var(--field);
+  --color-field-2: var(--field-2);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --color-ink: var(--ink);
+  --color-body: var(--body);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+
+  --color-signal: var(--signal);
+  --color-signal-strong: var(--signal-strong);
+  --color-signal-tint: var(--signal-tint);
+  --color-signal-ink: var(--signal-ink);
+
+  --color-spark: var(--spark);
+  --color-spark-strong: var(--spark-strong);
+  --color-orange: var(--orange);
+  --color-sky: var(--sky);
+
+  --color-dock: var(--dock);
+  --color-dock-elev: var(--dock-elev);
+  --color-dock-line: var(--dock-line);
+  --color-dock-fg: var(--dock-fg);
+  --color-dock-muted: var(--dock-muted);
+
+  --color-ok: var(--ok);
+  --color-danger: var(--danger);
+}
+
+body {
+  background-color: var(--bg-soft);
+  color: var(--ink);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+/* Dark-mode safe overrides for semantic alert backgrounds & ink buttons */
+[data-theme="dark"] .bg-ink {
+  background-color: #059669;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .bg-red-50,
+[data-theme="dark"] .bg-red-50\/70,
+[data-theme="dark"] .bg-red-100 {
+  background-color: rgba(220, 38, 38, 0.14);
+}
+
+[data-theme="dark"] .bg-emerald-50,
+[data-theme="dark"] .bg-emerald-50\/70,
+[data-theme="dark"] .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+
+[data-theme="dark"] .bg-amber-50,
+[data-theme="dark"] .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+
+button,
+[role="button"],
+a {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--signal-strong);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

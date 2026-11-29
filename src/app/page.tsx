@@ -3,45 +3,38 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ChartIcon,
-  HeartIcon,
-  HomeIcon,
+  DangerIcon,
+  HideIcon,
   LockIcon,
-  ScanIcon,
-  ShieldDoneIcon,
+  ShowIcon,
   UserIcon,
-  VoiceIcon,
 } from "@/components/icons";
-import { MedixNav } from "@/components/MedixNav";
 
-const TEST_ACCOUNTS = [
-  { label: "د. أحمد المنصور (طبيب)", username: "dr.ahmed", pass: "doctor123", role: "طبيب" },
-  { label: "د. سارة الشريف (طبيبة)", username: "dr.sara", pass: "doctor123", role: "طبيب" },
-  { label: "مريض 1: محمود عبد الرحمن", username: "patient1", pass: "pass101", role: "مريض" },
-  { label: "مريض 2: فاطمة السيد حسن", username: "patient2", pass: "pass102", role: "مريض" },
-  { label: "مريض 3: خالد مصطفى علي", username: "patient3", pass: "pass103", role: "مريض" },
-  { label: "مريض 4: نادية إبراهيم كامل", username: "patient4", pass: "pass104", role: "مريض" },
-  { label: "مريض 5: طارق حسن الشناوي", username: "patient5", pass: "pass105", role: "مريض" },
-  { label: "مريض 6: منى عادل رزق", username: "patient6", pass: "pass106", role: "مريض" },
-  { label: "مريض 7: سمير فؤاد نصار", username: "patient7", pass: "pass107", role: "مريض" },
+const QUICK_ACCOUNTS = [
+  { label: "مريض 1 (محمود)", username: "patient1", pass: "pass101" },
+  { label: "مريض 2 (فاطمة)", username: "patient2", pass: "pass102" },
+  { label: "مريض 3 (خالد)", username: "patient3", pass: "pass103" },
+  { label: "د. أحمد (طبيب)", username: "dr.ahmed", pass: "doctor123" },
 ];
 
 export default function HomePage() {
   const router = useRouter();
-  const [username, setUsername] = useState("patient1");
-  const [password, setPassword] = useState("pass101");
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleLogin(e: React.FormEvent) {
-    e.preventDefault();
+  async function doLogin(u: string, p: string) {
     setError("");
     setLoading(true);
     try {
       const resp = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username: u, password: p }),
       });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error || "فشل تسجيل الدخول");
@@ -54,133 +47,190 @@ export default function HomePage() {
     }
   }
 
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (mode === "login") {
+      await doLogin(username, password);
+      return;
+    }
+    setError("");
+    setLoading(true);
+    try {
+      const resp = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ full_name: fullName, username, password }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "فشل إنشاء الحساب");
+      localStorage.setItem("medix_user", JSON.stringify(data.user));
+      router.push("/patient");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "حدث خطأ غير متوقع");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
-    <div className="min-h-screen bg-bg-soft pb-24">
-      <MedixNav
-        portalLabel="Medix Cardiology"
-        dockBadge="9"
-        dockItems={[
-          { id: "home", label: "الرئيسية", icon: <HomeIcon size="small" />, href: "/", active: true },
-          { id: "kaggle", label: "بيانات Kaggle", icon: <ChartIcon size="small" />, href: "/kaggle" },
-        ]}
-      />
+    <main className="relative flex h-dvh select-none overflow-hidden bg-bg-soft text-ink">
+      <div className="relative z-10 grid h-full w-full grid-cols-1 md:grid-cols-12">
+        {/* يمين: لوحة Glossy داكنة مستقيمة بدون حواف مدورة (للديسكتوب فقط) */}
+        <div className="relative hidden h-full w-full items-center justify-center overflow-hidden bg-[#121814] p-12 md:col-span-6 md:flex">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-[20%] -left-[15%] h-[55%] w-[80%] blur-[100px]"
+            style={{
+              backgroundImage:
+                "radial-gradient(circle, #0000 65%, #059669 83%), radial-gradient(circle, #10b981 14%, #064e3b 82%, #134e4a 90%)",
+            }}
+          />
 
-      <main className="mx-auto grid max-w-6xl gap-6 px-4 py-8 lg:grid-cols-12">
-        <section className="space-y-5 rounded-2xl border border-line bg-surface p-6 shadow-xs lg:col-span-7">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl bg-signal-tint text-ink">
-              <HeartIcon size="medium" />
-            </div>
-            <h1 className="text-2xl font-extrabold text-ink">رعاية قلبية دقيقة تبدأ بسجل منظم</h1>
-          </div>
-          <p className="max-w-[65ch] text-sm leading-relaxed text-body">
-            يجمع <strong>Medix</strong> بين مشاركة السجل عبر <strong>QR Code مؤقت (15 دقيقة)</strong>،
-            ومحرك الذكاء الاصطناعي للتلخيص السريري، كشف احتباس السوائل الوريدية، فحص الأمان الدوائي ثلاثي الطبقات، وتفريغ تعليمات الطبيب الصوتية.
-          </p>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-line bg-signal-tint/60 p-3.5 text-xs font-semibold text-ink">
-              <ScanIcon className="mb-1.5 text-signal-strong" />
-              <div>مشاركة QR مؤقتة لمدة 15 دقيقة لحماية الخصوصية</div>
-            </div>
-            <div className="rounded-xl border border-line bg-field p-3.5 text-xs font-semibold text-ink">
-              <ShieldDoneIcon className="mb-1.5 text-ok" />
-              <div>فحص 3 طبقات للأدوية (حساسية، تداخلات، تحاليل)</div>
-            </div>
-            <div className="rounded-xl border border-line bg-field p-3.5 text-xs font-semibold text-ink">
-              <VoiceIcon className="mb-1.5 text-orange" />
-              <div>تحويل تعليمات الطبيب الصوتية لخطة رعاية واضحة</div>
-            </div>
-          </div>
-
-          <div>
-            <h2 className="mb-2.5 flex items-center gap-2 text-sm font-bold text-ink">
-              <UserIcon className="text-signal-strong" />
-              حسابات الاختبار الجاهزة (تعبئة بضغطة واحدة)
+          <div className="relative z-10 max-w-2xl text-center">
+            <h2 className="text-4xl font-extrabold leading-[1.5] text-[#fdfcfc] drop-shadow-2xl lg:text-6xl">
+              مرحباً بك في نظام <br />
+              <span className="text-[#a7f3d0]">Medix الطبي</span>
             </h2>
-            <div className="max-h-72 space-y-2 overflow-y-auto pl-1">
-              {TEST_ACCOUNTS.map((acc) => (
+          </div>
+        </div>
+
+        {/* شمال: فورم الدخول الحر — شاشة واحدة بدون scroll */}
+        <div className="relative flex h-full w-full flex-col items-center justify-center px-6 md:col-span-6 md:px-8">
+          <div className="flex w-full max-w-md flex-col gap-5">
+            <div className="text-center">
+              <h1 className="hidden text-2xl font-extrabold text-ink md:block md:text-3xl">
+                {mode === "login" ? "مرحباً بعودتك" : "إنشاء حساب مريض"}
+              </h1>
+              <h1 className="text-2xl font-extrabold leading-snug text-ink md:hidden">
+                {mode === "login" ? "مرحباً بك في نظام Medix الطبي" : "إنشاء حساب مريض"}
+              </h1>
+            </div>
+
+            <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+              {error && (
                 <div
-                  key={acc.username}
-                  className="flex items-center justify-between rounded-xl border border-line bg-field/60 px-3.5 py-2.5 text-sm transition-colors duration-150 hover:border-signal-strong hover:bg-signal-tint/40"
+                  role="alert"
+                  aria-live="polite"
+                  className="flex items-center gap-3 rounded-xl border border-danger/30 bg-red-50 p-3.5 text-xs font-semibold text-danger"
                 >
-                  <div>
-                    <div className="font-bold text-ink">{acc.label}</div>
-                    <div className="font-[family-name:var(--font-figtree)] text-xs text-muted">
-                      {acc.username} / {acc.pass}
-                    </div>
-                  </div>
+                  <DangerIcon className="shrink-0 text-danger" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {mode === "register" && (
+                <div className="space-y-1.5 text-right">
+                  <label htmlFor="fullname" className="block text-sm font-bold text-ink">
+                    الاسم الكامل
+                  </label>
+                  <input
+                    id="fullname"
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="الاسم ثلاثي"
+                    className="w-full rounded-xl border border-line bg-field px-4 py-3 text-sm font-medium text-ink outline-none transition-all placeholder:text-faint focus:border-ink focus:bg-surface focus:ring-1 focus:ring-ink/30"
+                  />
+                </div>
+              )}
+
+              <div className="space-y-1.5 text-right">
+                <label htmlFor="username" className="block text-sm font-bold text-ink">
+                  اسم المستخدم
+                </label>
+                <div className="group relative">
+                  <UserIcon className="absolute top-1/2 left-3 -translate-y-1/2 text-muted transition-colors group-focus-within:text-ink" />
+                  <input
+                    id="username"
+                    name="username"
+                    type="text"
+                    dir="ltr"
+                    required
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="patient1"
+                    autoComplete="username"
+                    className="w-full rounded-xl border border-line bg-field py-3 pr-4 pl-10 text-left text-sm font-medium text-ink outline-none transition-all placeholder:text-faint focus:border-ink focus:bg-surface focus:ring-1 focus:ring-ink/30"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5 text-right">
+                <label htmlFor="password" className="block text-sm font-bold text-ink">
+                  كلمة المرور
+                </label>
+                <div className="group relative">
+                  <LockIcon className="absolute top-1/2 left-3 -translate-y-1/2 text-muted transition-colors group-focus-within:text-ink" />
+                  <input
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    dir="ltr"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    autoComplete="current-password"
+                    className="w-full rounded-xl border border-line bg-field py-3 pr-10 pl-10 text-left text-sm font-medium tracking-widest text-ink outline-none transition-all placeholder:text-faint focus:border-ink focus:bg-surface focus:ring-1 focus:ring-ink/30"
+                  />
                   <button
                     type="button"
-                    onClick={() => {
-                      setUsername(acc.username);
-                      setPassword(acc.pass);
-                    }}
-                    className="min-h-[38px] rounded-lg border border-line bg-surface px-3.5 py-1.5 text-xs font-bold text-ink transition-colors hover:border-signal-strong hover:bg-signal-tint"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 p-1 text-muted transition-colors hover:text-ink"
+                    aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
                   >
-                    تعبئة
+                    {showPassword ? <HideIcon /> : <ShowIcon />}
                   </button>
                 </div>
-              ))}
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-ink py-3.5 text-lg font-bold text-white shadow-md transition-all hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {loading
+                  ? "جاري الدخول..."
+                  : mode === "login"
+                  ? "تسجيل الدخول"
+                  : "إنشاء الحساب والدخول"}
+              </button>
+            </form>
+
+            {/* دخول سريع للتجربة بضغطة واحدة + تبديل للتسجيل السريع */}
+            <div className="space-y-3 border-t border-line pt-4">
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                {QUICK_ACCOUNTS.map((acc) => (
+                  <button
+                    key={acc.username}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => doLogin(acc.username, acc.pass)}
+                    className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-bold text-body transition-colors hover:border-signal-strong hover:bg-signal-tint hover:text-signal-ink"
+                  >
+                    {acc.label}
+                  </button>
+                ))}
+              </div>
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError("");
+                    setMode(mode === "login" ? "register" : "login");
+                  }}
+                  className="text-xs font-bold text-signal-strong hover:underline"
+                >
+                  {mode === "login"
+                    ? "مريض جديد؟ أنشئ حساباً سريعاً في ثوانٍ"
+                    : "لديك حساب بالفعل؟ العودة لتسجيل الدخول"}
+                </button>
+              </div>
             </div>
           </div>
-        </section>
-
-        <section className="rounded-2xl border border-line bg-surface p-6 shadow-xs lg:col-span-5">
-          <div className="mb-5 flex items-center gap-2">
-            <LockIcon className="text-signal-strong" />
-            <h2 className="text-xl font-bold text-ink">تسجيل الدخول</h2>
-          </div>
-
-          {error && (
-            <div
-              role="alert"
-              aria-live="polite"
-              className="mb-4 rounded-xl border border-danger/30 bg-red-50 px-4 py-3 text-sm font-semibold text-danger"
-            >
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label htmlFor="login-username" className="mb-1.5 block text-sm font-bold text-ink">
-                اسم المستخدم
-              </label>
-              <input
-                id="login-username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-                autoComplete="username"
-                className="min-h-[44px] w-full rounded-xl border border-line-strong bg-bg-soft px-3.5 py-2.5 text-sm text-ink transition-colors focus:border-signal-strong focus:outline-none"
-                placeholder="مثال: patient1 أو dr.ahmed"
-              />
-            </div>
-            <div>
-              <label htmlFor="login-password" className="mb-1.5 block text-sm font-bold text-ink">
-                كلمة المرور
-              </label>
-              <input
-                id="login-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-                className="min-h-[44px] w-full rounded-xl border border-line-strong bg-bg-soft px-3.5 py-2.5 text-sm text-ink transition-colors focus:border-signal-strong focus:outline-none"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="min-h-[46px] w-full rounded-xl bg-ink py-3 text-sm font-bold text-white transition-colors duration-200 hover:bg-body disabled:opacity-60"
-            >
-              {loading ? "جاري التحقق..." : "دخول إلى البوابة"}
-            </button>
-          </form>
-        </section>
-      </main>
-    </div>
+        </div>
+      </div>
+    </main>
   );
 }

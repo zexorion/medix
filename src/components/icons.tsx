@@ -10,6 +10,7 @@ import {
   Discovery,
   Document,
   Heart,
+  Hide,
   Home,
   Lock,
   Logout,
@@ -77,6 +78,7 @@ export const LogoutIcon = createIconlyWrapper(Logout);
 export const CalendarIcon = createIconlyWrapper(Calendar);
 export const PlusIcon = createIconlyWrapper(Plus);
 export const ShowIcon = createIconlyWrapper(Show);
+export const HideIcon = createIconlyWrapper(Hide);
 export const CloseIcon = createIconlyWrapper(CloseSquare);
 export const LockIcon = createIconlyWrapper(Lock);
 export const DiscoveryIcon = createIconlyWrapper(Discovery);
@@ -104,6 +106,15 @@ export function MoonIcon(p: SVGType) {
   return (
     <svg fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true" {...p}>
       <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+    </svg>
+  );
+}
+
+export function ChevronUpDownIcon(p: SVGType) {
+  return (
+    <svg fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true" {...p}>
+      <path d="m7 15 5 5 5-5" />
+      <path d="m7 9 5-5 5 5" />
     </svg>
   );
 }

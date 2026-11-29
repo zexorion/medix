@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronsUpDown } from "lucide-react";
-import { LogoutIcon, MoonIcon, SunIcon } from "@/components/icons";
+import { ChevronUpDownIcon, LogoutIcon, MoonIcon, SunIcon } from "@/components/icons";
 
 export interface DockItem {
   id: string;
@@ -72,7 +71,7 @@ export function MedixNav({
             <span className="h-2.5 w-2.5 rounded-full bg-ok" title="متصل" />
             <div className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/90 px-3 py-1 text-xs font-bold text-ink shadow-xs backdrop-blur-sm">
               <span>{portalLabel}</span>
-              <ChevronsUpDown className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+              <ChevronUpDownIcon className="h-3.5 w-3.5 text-muted" />
             </div>
           </div>
 

@@ -1,18 +1,6 @@
-import fs from "fs";
-import path from "path";
-import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getStore } from "@/lib/store";
-
-async function saveUpload(file: File, folder: string): Promise<string> {
-  const dir = path.join(process.cwd(), "public", "uploads", folder);
-  fs.mkdirSync(dir, { recursive: true });
-  const ext = path.extname(file.name || ".png") || ".png";
-  const safeName = `${Date.now()}_${crypto.randomBytes(4).toString("hex")}${ext}`;
-  const bytes = Buffer.from(await file.arrayBuffer());
-  fs.writeFileSync(path.join(dir, safeName), bytes);
-  return `/uploads/${folder}/${safeName}`;
-}
+import { saveUploadedFile } from "@/lib/upload";
 
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
@@ -41,7 +29,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     notes = String(fd.get("notes") || "");
     const file = fd.get("report_file");
     if (file instanceof File && file.size > 0) {
-      report_file_url = await saveUpload(file, "labs");
+      report_file_url = await saveUploadedFile(file, "labs");
     }
   } else {
     const body = await req.json().catch(() => ({}));

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { motionTokens } from "@/lib/motion-tokens";
@@ -8,6 +8,7 @@ import {
   BellIcon,
   ChevronUpDownIcon,
   LogoutIcon,
+  MedixLogo,
   MoonIcon,
   ScanIcon,
   SearchIcon,
@@ -97,21 +98,43 @@ export function MedixNav({
   const [dark, setDark] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [sidebarWidth, setSidebarWidth] = useState(256);
+  const [sidebarWidth, setSidebarWidth] = useState(280);
   const [isResizing, setIsResizing] = useState(false);
   const [railY, setRailY] = useState<number | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const accountRef = useRef<HTMLDivElement>(null);
 
-  const startResizing = useCallback((e: React.MouseEvent) => {
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
+
+  const startResizing = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
+    const railRect = e.currentTarget.getBoundingClientRect();
     setIsResizing(true);
     document.body.style.userSelect = "none";
     document.body.style.cursor = "ew-resize";
 
     const onMouseMove = (moveEvent: MouseEvent) => {
-      setRailY(moveEvent.clientY);
+      const rawY = moveEvent.clientY - railRect.top;
+      const clampedY = Math.min(Math.max(rawY, 80), Math.max(80, railRect.height - 80));
+      setRailY(clampedY);
       // RTL: sidebar is anchored on the right edge
       const newWidth = window.innerWidth - moveEvent.clientX;
       if (newWidth < 140) {
@@ -287,7 +310,7 @@ export function MedixNav({
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2.5">
             <Link href="/" className="flex items-center gap-2 text-ink">
-              <span className="inline-block h-5 w-5 rounded-full border-[4.5px] border-signal-strong" />
+              <MedixLogo className="h-6 w-6 text-signal-strong" />
               <span className="font-[family-name:var(--font-figtree)] text-sm font-extrabold">
                 Medix
               </span>
@@ -326,17 +349,14 @@ export function MedixNav({
         }`}
       >
         <div style={{ width: sidebarWidth }} className="flex h-full shrink-0 flex-col">
-        {/* Top Row: Brand on right + Search icon on left (aligned with canvas top bar) */}
+        {/* Top Row: Brand Logo on right + Search icon on left (aligned with canvas top bar) */}
         <div className="mt-2.5 flex items-center justify-between px-3.5 pt-4 pb-3">
           <Link
             href="/"
             aria-label="Medix الرئيسية"
-            className="flex items-center gap-2 text-ink transition-opacity hover:opacity-80"
+            className="flex items-center text-signal-strong transition-opacity hover:opacity-80"
           >
-            <span className="inline-block h-5 w-5 rounded-full border-[4.5px] border-signal-strong" />
-            <span className="font-[family-name:var(--font-figtree)] text-base font-extrabold tracking-tight">
-              Medix
-            </span>
+            <MedixLogo className="h-7 w-7" />
           </Link>
 
           <button
@@ -381,27 +401,6 @@ export function MedixNav({
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* Primary Action Pill */}
-        {resolvedPrimaryAction && (
-          <div className="px-3 pb-3">
-            <button
-              type="button"
-              onClick={resolvedPrimaryAction.onClick}
-              title={resolvedPrimaryAction.label}
-              className={`group flex w-full items-center ${
-                isCollapsed ? "justify-center px-2" : "gap-2 px-3"
-              } rounded-xl bg-surface/80 py-2 text-[13px] font-semibold text-ink transition-colors hover:bg-surface`}
-            >
-              <span className="shrink-0 text-muted transition-colors group-hover:text-ink">
-                {resolvedPrimaryAction.icon}
-              </span>
-              {!isCollapsed && (
-                <span className="truncate">{resolvedPrimaryAction.label}</span>
-              )}
-            </button>
-          </div>
-        )}
 
         {/* Scrollable Navigation Sections */}
         <div className="flex-1 space-y-5 overflow-y-auto px-3 py-1">
@@ -490,9 +489,28 @@ export function MedixNav({
             )}
           </div>
 
+          {/* Primary Action (QR Share) — right below Notifications, near Account */}
+          {resolvedPrimaryAction && (
+            <button
+              type="button"
+              onClick={resolvedPrimaryAction.onClick}
+              title={resolvedPrimaryAction.label}
+              className={`group flex w-full items-center ${
+                isCollapsed ? "justify-center px-2" : "gap-2.5 px-2.5"
+              } rounded-xl bg-surface/80 py-2 text-[13px] font-semibold text-ink transition-colors hover:bg-surface`}
+            >
+              <span className="shrink-0 text-muted transition-colors group-hover:text-ink">
+                {resolvedPrimaryAction.icon}
+              </span>
+              {!isCollapsed && (
+                <span className="truncate">{resolvedPrimaryAction.label}</span>
+              )}
+            </button>
+          )}
+
           {/* Account Menu: Collapsed Popover OR Expanded Upward Smooth Grid Card */}
           {userName && (
-            <div className="relative w-full">
+            <div ref={accountRef} className="relative w-full">
               {isCollapsed ? (
                 <div className="flex flex-col items-center">
                   <button
@@ -643,22 +661,24 @@ export function MedixNav({
         </div>
       </motion.aside>
 
-      {/* ── Drag-to-Resize Handle (full height, glow + tooltip follow cursor) ── */}
+      {/* ── Drag-to-Resize Handle (bounded to canvas height, glow + tooltip follow cursor) ── */}
       {!isCollapsed && (
         <div
           role="separator"
           aria-orientation="vertical"
           aria-label="تغيير عرض القائمة الجانبية"
           onMouseDown={startResizing}
-          onDoubleClick={() => setSidebarWidth(256)}
+          onDoubleClick={() => setSidebarWidth(280)}
           onMouseMove={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
-            setRailY(e.clientY - rect.top);
+            const rawY = e.clientY - rect.top;
+            const clampedY = Math.min(Math.max(rawY, 80), Math.max(80, rect.height - 80));
+            setRailY(clampedY);
           }}
           onMouseLeave={() => {
             if (!isResizing) setRailY(null);
           }}
-          className="relative z-20 -mx-1.5 hidden h-screen w-3 shrink-0 cursor-ew-resize items-center justify-center overflow-visible select-none md:flex"
+          className="relative z-20 -mx-1.5 hidden w-3 shrink-0 cursor-ew-resize items-center justify-center overflow-visible select-none md:my-2.5 md:flex md:h-[calc(100vh-1.25rem)]"
         >
           {(railY !== null || isResizing) && (
             <div
@@ -683,11 +703,8 @@ export function MedixNav({
       {/* ── Mobile Compact Top Header ── */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line/40 bg-bg-soft/85 px-4 py-2.5 backdrop-blur-md md:hidden">
         <div className="flex items-center gap-2">
-          <Link href="/" className="flex items-center gap-2 text-ink">
-            <span className="inline-block h-5 w-5 rounded-full border-[4.5px] border-signal-strong" />
-            <span className="font-[family-name:var(--font-figtree)] text-sm font-extrabold">
-              Medix
-            </span>
+          <Link href="/" aria-label="Medix الرئيسية" className="flex items-center text-signal-strong">
+            <MedixLogo className="h-6 w-6" />
           </Link>
           <span className="rounded-full bg-field px-2 py-0.5 text-[11px] font-bold text-muted">
             {portalLabel}

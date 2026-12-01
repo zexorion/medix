@@ -4,19 +4,19 @@
   text-align: left;
   --hm-cell: 11px;
   --hm-gap: 3px;
-  --hm-l0: var(--field, #f6f3f1);
-  --hm-l1: #bbf7d0;
-  --hm-l2: #4ade80;
-  --hm-l3: #16a34a;
-  --hm-l4: #059669;
+  --hm-l0: #ebedf0;
+  --hm-l1: #a7f3d0;
+  --hm-l2: #6ee7b7;
+  --hm-l3: #3ecf8e;
+  --hm-l4: #24b47e;
 }
 
 :global([data-theme="dark"]) .root {
-  --hm-l0: #1e1e26;
-  --hm-l1: #064e3b;
-  --hm-l2: #047857;
-  --hm-l3: #10b981;
-  --hm-l4: #34d399;
+  --hm-l0: #2b2b2b;
+  --hm-l1: #164e38;
+  --hm-l2: #1f7a53;
+  --hm-l3: #24b47e;
+  --hm-l4: #3ecf8e;
 }
 
 .header {

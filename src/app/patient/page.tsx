@@ -152,23 +152,70 @@ export default function PatientPage() {
   };
 
   return (
-    <div className="min-h-screen bg-bg-soft pb-28">
-      <MedixNav
-        portalLabel="بوابة المريض"
-        userName={patient.full_name}
-        onQrClick={handleGenerateQr}
-        onLogout={() => { localStorage.removeItem("medix_user"); router.push("/"); }}
-        dockBadge={totalEvents}
-        dockItems={[
-          { id: "all", label: "الخط الزمني الكامل", icon: <CalendarIcon />, active: tab === "all", onClick: () => setTab("all") },
-          { id: "visits", label: "الزيارات الطبية", icon: <DocumentIcon />, active: tab === "visits", onClick: () => setTab("visits") },
-          { id: "meds", label: "الأدوية والروشتات", icon: <HeartIcon />, active: tab === "meds", onClick: () => setTab("meds") },
-          { id: "labs", label: "التحاليل", icon: <ActivityIcon />, active: tab === "labs", onClick: () => setTab("labs") },
-          { id: "hosps", label: "المستشفى والمحاليل", icon: <DiscoveryIcon />, active: tab === "hosps", onClick: () => setTab("hosps") },
-          { id: "qr", label: "مشاركة QR مؤقت", icon: <ScanIcon />, onClick: handleGenerateQr },
-          { id: "kaggle", label: "بيانات Kaggle", icon: <ChartIcon />, href: "/kaggle" },
-        ]}
-      />
+    <MedixNav
+      portalLabel="بوابة المريض"
+      userName={patient.full_name}
+      userSubtitle={`${patient.age} سنة • ${patient.blood_type}`}
+      onQrClick={handleGenerateQr}
+      onLogout={() => { localStorage.removeItem("medix_user"); router.push("/"); }}
+      sections={[
+        {
+          title: "السجل الطبي",
+          items: [
+            { id: "all", label: "الخط الزمني الكامل", icon: <CalendarIcon size="small" />, badge: totalEvents, active: tab === "all", onClick: () => setTab("all") },
+            { id: "visits", label: "الزيارات السريرية", icon: <DocumentIcon size="small" />, badge: record.visits.length, active: tab === "visits", onClick: () => setTab("visits") },
+            { id: "meds", label: "الأدوية والروشتات", icon: <HeartIcon size="small" />, badge: record.medications.length, active: tab === "meds", onClick: () => setTab("meds") },
+            { id: "labs", label: "نتائج التحاليل", icon: <ActivityIcon size="small" />, badge: record.lab_tests.length, active: tab === "labs", onClick: () => setTab("labs") },
+            { id: "hosps", label: "المستشفى والمحاليل", icon: <DiscoveryIcon size="small" />, badge: record.hospitalizations.length, active: tab === "hosps", onClick: () => setTab("hosps") },
+          ],
+        },
+        {
+          title: "إضافة سريعة",
+          items: [
+            { id: "add-med", label: "دواء / حساسية", icon: <PlusIcon />, active: addPanel === "med", onClick: () => setAddPanel(addPanel === "med" ? "none" : "med") },
+            { id: "add-lab", label: "نتيجة تحليل", icon: <PlusIcon />, active: addPanel === "lab", onClick: () => setAddPanel(addPanel === "lab" ? "none" : "lab") },
+            { id: "add-hosp", label: "دخول مستشفى", icon: <PlusIcon />, active: addPanel === "hosp", onClick: () => setAddPanel(addPanel === "hosp" ? "none" : "hosp") },
+          ],
+        },
+      ]}
+      mobileItems={[
+        { id: "m-all", label: "السجل", icon: <CalendarIcon size="small" />, active: tab === "all", onClick: () => setTab("all") },
+        { id: "m-meds", label: "الأدوية", icon: <HeartIcon size="small" />, active: tab === "meds", onClick: () => setTab("meds") },
+        { id: "m-labs", label: "التحاليل", icon: <ActivityIcon size="small" />, active: tab === "labs", onClick: () => setTab("labs") },
+        { id: "m-add", label: "إضافة", icon: <PlusIcon />, active: addPanel !== "none", onClick: () => setAddPanel(addPanel === "none" ? "med" : "none") },
+        { id: "m-qr", label: "QR مؤقت", icon: <ScanIcon size="small" />, onClick: handleGenerateQr },
+      ]}
+      searchRecords={[
+        ...record.medications.map((m) => ({
+          id: `sr-med-${m.id}`,
+          title: m.name,
+          subtitle: `${m.dosage} • ${m.drug_class}`,
+          category: m.status === "allergy" ? "حساسية" : "دواء",
+          onSelect: () => setTab("meds"),
+        })),
+        ...record.lab_tests.map((l) => ({
+          id: `sr-lab-${l.id}`,
+          title: l.test_name,
+          subtitle: `${l.value} ${l.unit} (${l.status})`,
+          category: "تحليل",
+          onSelect: () => setTab("labs"),
+        })),
+        ...record.visits.map((v) => ({
+          id: `sr-visit-${v.id}`,
+          title: v.doctor_name,
+          subtitle: v.visit_date,
+          category: "زيارة",
+          onSelect: () => setTab("visits"),
+        })),
+        ...record.hospitalizations.map((h) => ({
+          id: `sr-hosp-${h.id}`,
+          title: h.hospital_name,
+          subtitle: h.crisis_reason,
+          category: "مستشفى",
+          onSelect: () => setTab("hosps"),
+        })),
+      ]}
+    >
 
       <main className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-12">
         {/* ── Left/Start Profile Sidebar (visitors.now style) ── */}
@@ -352,7 +399,7 @@ export default function PatientPage() {
 
           {/* Timeline Top Badge */}
           <div className="relative flex flex-col items-center">
-            <div className="z-10 mb-5 rounded-full border border-line bg-field px-4 py-1 text-xs font-bold text-muted">
+            <div className="z-10 mb-5 rounded-full border border-line/60 bg-field/80 px-4 py-1 text-xs font-bold text-muted">
               السجل الطبي الزمني
             </div>
 
@@ -538,8 +585,8 @@ export default function PatientPage() {
       </main>
 
       {qrModal && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-4" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
-          <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 text-center shadow-xl">
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+          <div className="w-full max-w-sm rounded-2xl border border-line/60 bg-surface p-6 text-center shadow-2xl">
             <h3 id="qr-modal-title" className="mb-2 text-lg font-bold text-ink">كود المشاركة المؤقت (15 دقيقة)</h3>
             <img src={qrModal.qr_data_url} alt="رمز QR لمشاركة السجل الطبي" className="mx-auto my-3 rounded-xl border border-line" />
             <div className="rounded-lg bg-field p-2 font-mono text-sm font-bold text-ink">{qrModal.token}</div>
@@ -550,7 +597,7 @@ export default function PatientPage() {
       )}
 
       {rxModal && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-4" role="dialog" aria-modal="true" aria-labelledby="rx-modal-title">
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="rx-modal-title">
           <div className="w-full max-w-lg rounded-2xl border border-line bg-surface p-5 shadow-xl">
             <div className="mb-3 flex items-center justify-between">
               <h3 id="rx-modal-title" className="font-bold text-ink">{rxModal.title}</h3>
@@ -566,6 +613,6 @@ export default function PatientPage() {
           </div>
         </div>
       )}
-    </div>
+    </MedixNav>
   );
 }

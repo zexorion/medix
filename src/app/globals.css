@@ -3,78 +3,79 @@
 :root {
   color-scheme: light;
 
-  /* ── الأسطح ── */
+  /* ── الأسطح (Supabase Light) ── */
   --bg: #ffffff;
-  --bg-soft: #fbfaf9;
-  --field: #f6f3f1;
-  --field-2: #efe8e2;
+  --bg-soft: #fafafa;
+  --field: #f5f5f5;
+  --field-2: #ededed;
   --surface: #ffffff;
-  --line: #e8e2da;
-  --line-strong: #d3cbc2;
+  --line: #dfdfdf;
+  --line-strong: #c7c7c7;
 
   /* ── النص ── */
-  --ink: #141414;
-  --body: #4b4650;
-  --muted: #7a737f;
-  --faint: #a29ba8;
+  --ink: #171717;
+  --body: #404040;
+  --muted: #707070;
+  --faint: #9a9a9a;
 
-  /* ── الإشارة واللون الأساسي الطبي (Medical Green) ── */
-  --signal: #10b981;
-  --signal-strong: #059669;
-  --signal-tint: #d1fae5;
-  --signal-ink: #064e3b;
+  /* ── الإشارة واللون الأساسي (Supabase Emerald) ── */
+  --signal: #3ecf8e;
+  --signal-strong: #24b47e;
+  --signal-tint: rgba(62, 207, 142, 0.14);
+  --signal-ink: #171717;
 
   /* ── الشرارة ── */
-  --spark: #cde22e;
-  --spark-strong: #b3c71a;
+  --spark: #3ecf8e;
+  --spark-strong: #24b47e;
   --orange: #fc6d1e;
   --sky: #82c8f0;
 
   /* ── دوك النافبار ── */
   --dock: #ffffff;
-  --dock-elev: #f7f4f2;
-  --dock-line: #e8e2da;
-  --dock-fg: #141414;
-  --dock-muted: #7a737f;
+  --dock-elev: #fafafa;
+  --dock-line: #dfdfdf;
+  --dock-fg: #171717;
+  --dock-muted: #707070;
 
   /* ── الحالات ── */
-  --ok: #16a34a;
+  --ok: #24b47e;
   --danger: #dc2626;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #0e0e11;
-  --bg-soft: #121217;
-  --field: #18181f;
-  --field-2: #22222c;
-  --surface: #16161b;
-  --line: #26262e;
-  --line-strong: #383842;
+  /* ── الأسطح (Supabase Canvas Night) ── */
+  --bg: #171717;
+  --bg-soft: #171717;
+  --field: #1c1c1c;
+  --field-2: #242424;
+  --surface: #1f1f1f;
+  --line: #2e2e2e;
+  --line-strong: #3e3e3e;
 
-  --ink: #f2f0f5;
-  --body: #c4bfd0;
-  --muted: #8b8595;
-  --faint: #625d6d;
+  --ink: #ededed;
+  --body: #b4b4b4;
+  --muted: #7e7e7e;
+  --faint: #5a5a5a;
 
-  --signal: #10b981;
-  --signal-strong: #34d399;
-  --signal-tint: #064e3b;
-  --signal-ink: #ecfdf5;
+  --signal: #3ecf8e;
+  --signal-strong: #3ecf8e;
+  --signal-tint: rgba(62, 207, 142, 0.13);
+  --signal-ink: #3ecf8e;
 
-  --spark: #d2e534;
-  --spark-strong: #e4f25c;
+  --spark: #3ecf8e;
+  --spark-strong: #4ade80;
   --orange: #fb923c;
   --sky: #38bdf8;
 
-  --dock: #141419;
-  --dock-elev: #1e1e25;
-  --dock-line: #2e2e38;
-  --dock-fg: #f2f0f5;
-  --dock-muted: #948ea0;
+  --dock: #1c1c1c;
+  --dock-elev: #242424;
+  --dock-line: #2e2e2e;
+  --dock-fg: #ededed;
+  --dock-muted: #7e7e7e;
 
-  --ok: #4ade80;
+  --ok: #3ecf8e;
   --danger: #f87171;
 }
 

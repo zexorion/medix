@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   DangerIcon,
   HideIcon,
   LockIcon,
+  MoonIcon,
   ShowIcon,
+  SunIcon,
   UserIcon,
 } from "@/components/icons";
 
@@ -26,6 +28,22 @@ export default function HomePage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [dark, setDark] = useState(false);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("medix_theme");
+    const isDark = saved === "dark";
+    setDark(isDark);
+    document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+  }, []);
+
+  function toggleTheme() {
+    const next = !dark;
+    setDark(next);
+    const theme = next ? "dark" : "light";
+    localStorage.setItem("medix_theme", theme);
+    document.documentElement.setAttribute("data-theme", theme);
+  }
 
   async function doLogin(u: string, p: string) {
     setError("");
@@ -96,6 +114,15 @@ export default function HomePage() {
 
         {/* شمال: فورم الدخول الحر — شاشة واحدة بدون scroll */}
         <div className="relative flex h-full w-full flex-col items-center justify-center px-6 md:col-span-6 md:px-8">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي"}
+            title={dark ? "الوضع النهاري" : "الوضع الليلي"}
+            className="absolute top-5 right-5 z-20 p-1.5 text-muted transition-colors hover:text-ink"
+          >
+            {dark ? <SunIcon className="h-5 w-5" /> : <MoonIcon className="h-5 w-5" />}
+          </button>
           <div className="flex w-full max-w-md flex-col gap-5">
             <div className="text-center">
               <h1 className="hidden text-2xl font-extrabold text-ink md:block md:text-3xl">

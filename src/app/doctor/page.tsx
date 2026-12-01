@@ -152,27 +152,60 @@ export default function DoctorPage() {
   );
 
   return (
-    <div className="min-h-screen bg-bg-soft pb-24">
-      <MedixNav
-        portalLabel={selectedRecord ? `كشف: ${selectedRecord.patient.full_name}` : "بوابة الطبيب الذكية"}
-        userName={doctor.full_name}
-        onLogout={() => { localStorage.removeItem("medix_user"); router.push("/"); }}
-        dockBadge={patients.length}
-        dockItems={
-          selectedRecord
-            ? [
-                { id: "dir", label: "دليل المرضى", icon: <UsersIcon />, onClick: () => setSelectedRecord(null) },
-                { id: "s1", label: "1. الملخص الذكي", icon: <SparkIcon className="h-4 w-4" />, active: step === 1, onClick: () => setStep(1) },
-                { id: "s2", label: "2. ملاحظات الكشف", icon: <DocumentIcon />, active: step === 2, onClick: () => setStep(2) },
-                { id: "s3", label: "3. فحص الأدوية", icon: <ShieldDoneIcon />, active: step === 3, onClick: () => setStep(3) },
-                { id: "s4", label: "4. الريكورد والحفظ", icon: <VoiceIcon />, active: step === 4, onClick: () => setStep(4) },
-              ]
-            : [
-                { id: "dir", label: "دليل المرضى", icon: <UsersIcon />, active: true, onClick: () => setSelectedRecord(null) },
-                { id: "kaggle", label: "بيانات Kaggle", icon: <ChartIcon />, href: "/kaggle" },
-              ]
-        }
-      />
+    <MedixNav
+      portalLabel={selectedRecord ? `كشف: ${selectedRecord.patient.full_name}` : "بوابة الطبيب"}
+      userName={doctor.full_name}
+      userSubtitle={selectedRecord ? "أثناء الكشف السريري" : "طبيب معالج"}
+      onLogout={() => { localStorage.removeItem("medix_user"); router.push("/"); }}
+      sections={[
+        {
+          title: "العيادة",
+          items: [
+            {
+              id: "dir",
+              label: "دليل المرضى",
+              icon: <UsersIcon size="small" />,
+              badge: patients.length,
+              active: !selectedRecord,
+              onClick: () => setSelectedRecord(null),
+            },
+          ],
+        },
+        ...(selectedRecord
+          ? [
+              {
+                title: "خطوات الكشف",
+                items: [
+                  { id: "s1", label: "1. الملخص الذكي", icon: <SparkIcon className="h-4 w-4" />, active: step === 1, onClick: () => setStep(1) },
+                  { id: "s2", label: "2. ملاحظات الكشف", icon: <DocumentIcon size="small" />, active: step === 2, onClick: () => setStep(2) },
+                  { id: "s3", label: "3. فحص الأدوية", icon: <ShieldDoneIcon size="small" />, active: step === 3, onClick: () => setStep(3) },
+                  { id: "s4", label: "4. الريكورد والحفظ", icon: <VoiceIcon size="small" />, active: step === 4, onClick: () => setStep(4) },
+                ],
+              },
+            ]
+          : []),
+      ]}
+      mobileItems={
+        selectedRecord
+          ? [
+              { id: "m-dir", label: "المرضى", icon: <UsersIcon size="small" />, onClick: () => setSelectedRecord(null) },
+              { id: "m-s1", label: "الملخص", icon: <SparkIcon className="h-4 w-4" />, active: step === 1, onClick: () => setStep(1) },
+              { id: "m-s2", label: "الملاحظات", icon: <DocumentIcon size="small" />, active: step === 2, onClick: () => setStep(2) },
+              { id: "m-s3", label: "الأدوية", icon: <ShieldDoneIcon size="small" />, active: step === 3, onClick: () => setStep(3) },
+              { id: "m-s4", label: "الحفظ", icon: <VoiceIcon size="small" />, active: step === 4, onClick: () => setStep(4) },
+            ]
+          : [
+              { id: "m-dir", label: "دليل المرضى", icon: <UsersIcon size="small" />, active: true, onClick: () => setSelectedRecord(null) },
+            ]
+      }
+      searchRecords={patients.map((p) => ({
+        id: `sr-pat-${p.id}`,
+        title: p.full_name,
+        subtitle: p.primary_diagnosis,
+        category: `${p.age} سنة`,
+        onSelect: () => startConsultation(p.id),
+      }))}
+    >
 
       <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">
         {savedMsg && (
@@ -418,6 +451,6 @@ export default function DoctorPage() {
           </div>
         )}
       </main>
-    </div>
+    </MedixNav>
   );
 }

@@ -153,7 +153,7 @@ export default function DoctorPage() {
 
   return (
     <MedixNav
-      portalLabel={selectedRecord ? `كشف: ${selectedRecord.patient.full_name}` : "بوابة الطبيب"}
+      portalLabel={selectedRecord ? `العيادة / كشف: ${selectedRecord.patient.full_name}` : "العيادة / دليل المرضى"}
       userName={doctor.full_name}
       userSubtitle={selectedRecord ? "أثناء الكشف السريري" : "طبيب معالج"}
       onLogout={() => { localStorage.removeItem("medix_user"); router.push("/"); }}

@@ -133,7 +133,7 @@ function RiseText({ text, reduced, children }: { text: string; reduced: boolean;
   </span>;
 }
 
-export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBUTIONS, thresholds, weekStartsOn = 0, selectedDate = null, onSelectDate, actions, locale = "en-US", className }: ActivityHeatmapProps) {
+export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBUTIONS, thresholds, weekStartsOn = 0, selectedDate = null, onSelectDate, actions, locale = "ar-EG", className }: ActivityHeatmapProps) {
   const reduced = useReducedMotionSafe();
   const id = useId();
   const unit = useMemo(() => ({ one: unitProp.one, other: unitProp.other }), [unitProp.one, unitProp.other]);
@@ -192,13 +192,13 @@ export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBU
   function contentFor(index: number, anchor: HTMLElement): Tip {
     const count = model.counts[index]!;
     const date = new Date(model.start + index * DAY);
-    return { key: `day-${toIso(date.getTime())}`, primary: count ? `${formats.number.format(count)} ${noun(count, unit)}` : `No ${unit.other}`, secondary: formats.short.format(date), value: count, anchor };
+    return { key: `day-${toIso(date.getTime())}`, primary: count ? `${formats.number.format(count)} ${noun(count, unit)}` : `لا توجد ${unit.other}`, secondary: formats.short.format(date), value: count, anchor };
   }
   const [a, b, c] = model.thresholds;
-  const ranges = [`no ${unit.other}`, a === 1 ? `1 ${unit.one}` : `1 to ${a} ${unit.other}`, `${a + 1} to ${b} ${unit.other}`, `${b + 1} to ${c} ${unit.other}`, `${c + 1} or more ${unit.other}`];
-  const shortRanges = [`no ${unit.other}`, a === 1 ? `1 ${unit.one}` : `1–${a} ${unit.other}`, `${a + 1}–${b} ${unit.other}`, `${b + 1}–${c} ${unit.other}`, `${c + 1}+ ${unit.other}`];
-  const dayCount = highlight === null ? "" : `${formats.number.format(model.perLevel[highlight]!)} ${model.perLevel[highlight] === 1 ? "day" : "days"}`;
-  const caption = highlight === null ? "" : `${dayCount} with ${shortRanges[highlight]}`;
+  const ranges = [`لا توجد ${unit.other}`, a === 1 ? `1 ${unit.one}` : `1 إلى ${a} ${unit.other}`, `${a + 1} إلى ${b} ${unit.other}`, `${b + 1} إلى ${c} ${unit.other}`, `${c + 1} فأكثر ${unit.other}`];
+  const shortRanges = [`لا توجد ${unit.other}`, a === 1 ? `1 ${unit.one}` : `1–${a} ${unit.other}`, `${a + 1}–${b} ${unit.other}`, `${b + 1}–${c} ${unit.other}`, `${c + 1}+ ${unit.other}`];
+  const dayCount = highlight === null ? "" : `${formats.number.format(model.perLevel[highlight]!)} ${model.perLevel[highlight] === 1 ? "يوم" : "أيام"}`;
+  const caption = highlight === null ? "" : `${dayCount} (${shortRanges[highlight]})`;
   function show(next: Tip) {
     window.clearTimeout(hideTimer.current);
     setChange(tip && openRef.current ? Math.sign(next.value - tip.value) as Change : "instant");
@@ -321,13 +321,13 @@ export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBU
 
   const selectedCol = hasSelection ? Math.floor((selectedIndex + model.lead) / 7) : 0;
   const selectedRow = hasSelection ? (selectedIndex + model.lead) % 7 : 0;
-  const summary = `${formats.number.format(model.total)} ${noun(model.total, unit)} in ${period}`;
+  const summary = `${formats.number.format(model.total)} ${noun(model.total, unit)} خلال ${period}`;
 
   return <div ref={rootRef} className={[styles.root, className].filter(Boolean).join(" ")}>
     <div className={styles.header}>
       <p className={styles.summary}>
         <span className={styles.total}><RollingNumber value={model.total} locale={locale} reduced={reduced} /> {noun(model.total, unit)}</span>{" "}
-        <span className={styles.period}>in <RiseText text={period} reduced={reduced} /></span>
+        <span className={styles.period}>خلال <RiseText text={period} reduced={reduced} /></span>
         <span className={styles.srOnly} role="status">{summary}</span>
       </p>
       {actions && <div className={styles.actions}>{actions}</div>}
@@ -357,15 +357,15 @@ export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBU
         <span className={styles.srOnly}>{caption}</span>
       </span>
       <span className={styles.scale}>
-      <span className={styles.legendText} aria-hidden="true">Less</span>
-      <div className={styles.swatches} role="group" aria-label="Highlight days by level" onKeyDown={onLegendKeyDown}>
+      <span className={styles.legendText} aria-hidden="true">أقل</span>
+      <div className={styles.swatches} role="group" aria-label="تصفية الأيام حسب المستوى" onKeyDown={onLegendKeyDown}>
         {LEVELS.map(level => <button key={level} type="button" className={styles.swatch} data-level-key={level} data-level={level} tabIndex={level === legendFocus ? 0 : -1}
-          aria-pressed={pinned === level} aria-label={`Highlight days with ${ranges[level]}`}
+          aria-pressed={pinned === level} aria-label={`عرض الأيام: ${ranges[level]}`}
           onClick={() => setPinned(current => current === level ? null : level)}
           onPointerEnter={() => previewLevel(level)} onPointerLeave={() => previewLevel(null)}
           onFocus={() => { setLegendFocus(level); previewLevel(level); }} onBlur={() => previewLevel(null)} />)}
       </div>
-      <span className={styles.legendText} aria-hidden="true">More</span>
+      <span className={styles.legendText} aria-hidden="true">أكثر</span>
       </span>
     </div>
 

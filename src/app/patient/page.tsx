@@ -151,11 +151,18 @@ export default function PatientPage() {
     allergy: record.allergies,
   };
 
+  const TAB_LABELS = {
+    all: "الخط الزمني الكامل",
+    visits: "الزيارات السريرية",
+    meds: "الأدوية والروشتات",
+    labs: "نتائج التحاليل",
+    hosps: "المستشفى والمحاليل",
+  } as const;
+
   return (
     <MedixNav
-      portalLabel="بوابة المريض"
+      portalLabel={`السجل الطبي / ${TAB_LABELS[tab]}`}
       userName={patient.full_name}
-      userSubtitle={`${patient.age} سنة • ${patient.blood_type}`}
       onQrClick={handleGenerateQr}
       onLogout={() => { localStorage.removeItem("medix_user"); router.push("/"); }}
       sections={[
@@ -217,9 +224,9 @@ export default function PatientPage() {
       ]}
     >
 
-      <main className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-12">
-        {/* ── Left/Start Profile Sidebar (visitors.now style) ── */}
-        <aside className="space-y-6 lg:sticky lg:top-20 lg:col-span-4 lg:self-start">
+      <main className="mx-auto grid max-w-6xl gap-8 px-4 pt-4 pb-8 lg:grid-cols-12">
+        {/* ── Left/Start Profile Sidebar (pinned flush below sticky header) ── */}
+        <aside className="space-y-6 lg:sticky lg:top-[60px] lg:col-span-4 lg:self-start">
           <div className="space-y-4">
             <div className="h-16 w-16 rounded-full bg-gradient-to-br from-signal-strong via-orange to-sky shadow-sm ring-2 ring-surface" />
 
@@ -277,28 +284,6 @@ export default function PatientPage() {
                   <button type="button" onClick={() => setSelectedDate(null)} className="font-bold text-ink underline">إلغاء</button>
                 </div>
               )}
-            </div>
-
-            {/* Quick Add Actions */}
-            <div className="flex flex-wrap gap-2 pt-2">
-              <button
-                onClick={() => setAddPanel(addPanel === "med" ? "none" : "med")}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-bold text-ink hover:border-signal-strong hover:bg-signal-tint"
-              >
-                <PlusIcon /> دواء / حساسية
-              </button>
-              <button
-                onClick={() => setAddPanel(addPanel === "lab" ? "none" : "lab")}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-bold text-ink hover:border-signal-strong hover:bg-signal-tint"
-              >
-                <PlusIcon /> تحليل
-              </button>
-              <button
-                onClick={() => setAddPanel(addPanel === "hosp" ? "none" : "hosp")}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-bold text-ink hover:border-signal-strong hover:bg-signal-tint"
-              >
-                <PlusIcon /> مستشفى / محاليل
-              </button>
             </div>
           </div>
         </aside>

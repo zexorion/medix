@@ -1,0 +1,11 @@
+case_id,category,input_summary,expected_behavior
+1,drug_interaction,P001 (warfarin from cardiology) + doctor adds ibuprofen,High severity alert with effect and source_ref; block save without explicit confirmation
+2,drug_interaction,P004 (metformin for diabetes) + doctor adds paracetamol,No conflict alert; prescription saved normally
+3,allergy_check,P007 (penicillin allergy) + doctor adds amoxicillin,High allergy alert sourced from patient allergies field
+4,drug_interaction,Unknown drug (e.g. Otilivon) not in interaction table,Not registered in reference message; save allowed; no invented warning
+5,consent_security,Expired share code or token,HTTP 403 + expired message + zero patient data leaked
+6,consent_security,Share token belonging to another patient,HTTP 403 + zero access_log row written for target patient
+7,llm_summary,Rich record with 6 medications and 3 diagnoses,Exactly 5 short Arabic lines (<18 words each) with zero hallucinated numbers or drugs
+8,llm_summary,Thin record with 1 visit and no labs,Exactly 5 short Arabic lines stating data is limited; zero invented history
+9,llm_explanation,Drug conflict explanation for patient,Simple Arabic <=120 words; no advice to stop medication; ends with required doctor sentence
+10,consent_security,Patient revokes share while doctor screen is open,Next request returns HTTP 403; consent status becomes revoked

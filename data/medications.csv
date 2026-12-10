@@ -1,0 +1,30 @@
+medication_id,patient_id,visit_id,drug_name,dose,frequency,route,start_date,end_date,status
+M001,P001,V001,warfarin,5 mg,مرة واحدة مساءً,oral,2025-04-01,,current
+M002,P001,V001,metoprolol,50 mg,مرة واحدة صباحاً,oral,2025-04-01,,current
+M003,P002,V003,simvastatin,20 mg,مرة واحدة مساءً,oral,2025-08-10,,current
+M004,P002,V003,lisinopril,10 mg,مرة واحدة صباحاً,oral,2025-08-10,,current
+M005,P003,V005,nitrate,10 mg,مرتين يومياً,oral,2025-06-15,,current
+M006,P003,V005,amlodipine,5 mg,مرة واحدة صباحاً,oral,2025-06-15,,current
+M007,P004,V006,omeprazole,20 mg,قبل الإفطار,oral,2026-06-15,2026-07-15,stopped
+M008,P004,V007,metformin,850 mg,مرتين يومياً بعد الأكل,oral,2025-02-01,,current
+M009,P005,V008,digoxin,0.25 mg,مرة واحدة صباحاً,oral,2025-09-01,,current
+M010,P005,V008,furosemide,40 mg,صباحاً يومياً,oral,2025-09-01,,current
+M011,P006,V009,methotrexate,15 mg,مرة أسبوعياً,oral,2025-11-01,,current
+M012,P006,V009,omeprazole,20 mg,مرة واحدة صباحاً,oral,2025-11-01,,current
+M013,P007,V010,allopurinol,100 mg,مرة واحدة بعد الغداء,oral,2026-01-10,,current
+M014,P007,V010,paracetamol,500 mg,عند اللزوم,oral,2026-10-18,,current
+M015,P008,V012,aspirin,75 mg,مرة واحدة بعد الغداء,oral,2024-05-01,,current
+M016,P008,V012,clopidogrel,75 mg,مرة واحدة يومياً,oral,2024-05-01,,current
+M017,P008,V012,amlodipine,5 mg,مرة واحدة صباحاً,oral,2025-01-15,,current
+M018,P008,V013,metformin,850 mg,مرتين يومياً,oral,2024-05-01,,current
+M019,P008,V013,atorvastatin,20 mg,مرة واحدة مساءً,oral,2025-03-01,,current
+M020,P008,V013,lisinopril,10 mg,مرة واحدة صباحاً,oral,2026-10-28,,current
+M021,P009,V015,amlodipine,5 mg,مرة واحدة صباحاً,oral,2026-10-01,,current
+M022,P009,V016,amlodipine,5 mg,مرة واحدة صباحاً,oral,2026-11-12,,current
+M023,P009,V016,lisinopril,10 mg,مرة واحدة مساءً,oral,2026-11-12,,current
+M024,P010,V017,glibenclamide,5 mg,قبل الإفطار,oral,2025-07-01,,current
+M025,P010,V017,metformin,850 mg,مرتين يومياً,oral,2025-07-01,,current
+M026,P010,V017,azithromycin,500 mg,مرة يومياً لمدة 3 أيام,oral,2026-11-19,,current
+M027,P011,V018,paracetamol,500 mg,كل 8 ساعات عند الألم,oral,2026-11-15,,current
+M028,P012,V019,levothyroxine,50 mcg,صباحاً على الريق,oral,2025-03-20,,current
+M029,P013,V020,amlodipine,5 mg,مرة واحدة صباحاً,oral,2026-06-01,,current

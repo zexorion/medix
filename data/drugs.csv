@@ -1,0 +1,39 @@
+drug_id,name,generic_name,atc_code,form,strength
+D001,Marevan,warfarin,B01AA03,Tablet,5 mg
+D002,Aspocid,aspirin,B01AC06,Tablet,75 mg
+D003,Plavix,clopidogrel,B01AC04,Tablet,75 mg
+D004,Brufen,ibuprofen,M01AE01,Tablet,400 mg
+D005,Naproxen,naproxen,M01AE02,Tablet,500 mg
+D006,Panadol,paracetamol,N02BE01,Tablet,500 mg
+D007,Cidophage,metformin,A10BA02,Tablet,850 mg
+D008,Daonil,glibenclamide,A10BB01,Tablet,5 mg
+D009,Mixtard 30,insulin,A10AD01,Injection,100 IU/mL
+D010,Lipitor,atorvastatin,C10AA05,Tablet,20 mg
+D011,Zocor,simvastatin,C10AA01,Tablet,20 mg
+D012,Cordarone,amiodarone,C01BD01,Tablet,200 mg
+D013,Lanoxin,digoxin,C01AA05,Tablet,0.25 mg
+D014,Lasix,furosemide,C03CA01,Tablet,40 mg
+D015,Aldactone,spironolactone,C03DA01,Tablet,25 mg
+D016,Zestril,lisinopril,C09AA03,Tablet,10 mg
+D017,Cozaar,losartan,C09CA01,Tablet,50 mg
+D018,Betaloc ZOK,metoprolol,C07AB02,Tablet,50 mg
+D019,Norvasc,amlodipine,C08CA01,Tablet,5 mg
+D020,Isoptin,verapamil,C08DA01,Tablet,80 mg
+D021,Ciprofar,ciprofloxacin,J01MA02,Tablet,500 mg
+D022,Klacid,clarithromycin,J01FA09,Tablet,500 mg
+D023,Zithromax,azithromycin,J01FA10,Tablet,500 mg
+D024,Flagyl,metronidazole,J01XD01,Tablet,500 mg
+D025,Diflucan,fluconazole,J02AC01,Capsule,150 mg
+D026,Losec,omeprazole,A02BC01,Capsule,20 mg
+D027,Solupred,prednisolone,H02AB06,Tablet,20 mg
+D028,Tramal,tramadol,N02AX02,Capsule,50 mg
+D029,Lustral,sertraline,N06AB06,Tablet,50 mg
+D030,Zyloric,allopurinol,M04AA01,Tablet,100 mg
+D031,Eltroxin,levothyroxine,H03AA01,Tablet,50 mcg
+D032,Zofran,ondansetron,A04AA01,Tablet,4 mg
+D033,Dinitra,nitrate,C01DA08,Tablet,10 mg
+D034,Viagra,sildenafil,G04BE03,Tablet,50 mg
+D035,Methotrexate Ebewe,methotrexate,L01BA01,Tablet,2.5 mg
+D036,Imuran,azathioprine,L04AX01,Tablet,50 mg
+D037,Amoxil,amoxicillin,J01CA04,Capsule,500 mg
+D038,Spasmomen (Otilonium),otilonium,A03AB06,Tablet,40 mg

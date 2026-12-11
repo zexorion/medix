@@ -1,46 +1,67 @@
 # Medix — Smart Multi-Specialty Patient Record & Clinical Assistant
 
-**Medix** is a medical web application (**Next.js 15 + React 19 + Tailwind CSS v4 + Supabase**) built around a **Patient-First** medical record across all specialties (Cardiology, Internal Medicine, Endocrinology, Nephrology, Orthopedics, Dentistry, etc.), with instant and secure doctor access during consultations.
+**Medix** is a medical web application (**Next.js 15 + React 19 + Tailwind CSS v4 + Supabase**) built around a **Patient-First** medical record across specialties (Cardiology, Internal Medicine, Orthopedics, etc.), with time-limited doctor access via **6-digit code / QR**, deterministic drug-interaction & allergy safety checks, and an AI clinical summarizer with strict guardrails.
 
 ---
 
-## 1. Vision & Goals
-1. **Unified Patient Medical Record:** Consolidates medications, allergies, prescription images, lab results and reports, hospital admissions, and IV infusions into a single timeline (`Timeline` + `ActivityHeatmap`).
-2. **Cross-Specialty Medication Safety:** Checks every proposed medication across 3 layers (direct and cross-reactivity allergies, drug-drug interactions with other specialties' medications, and lab contraindications such as renal function and coagulation).
-3. **Fast & Secure Clinic Sharing:** Uses a temporary **QR code** that gives the doctor an AI-generated summary of years of patient history in seconds, along with a clear post-visit care plan for the patient.
+## 1. Vision & Core Flow
+1. **Patient Consent First:** A doctor requests access; the patient approves a time-limited share (`5 / 15 / 60` minutes) and can revoke it at any moment.
+2. **Unified Patient Record:** Consolidates current medications, allergies, lab results, diagnoses, hospitalizations, and visits into a single doctor view (`summary` + `meds` + `labs` + `timeline`) with append-only `access_logs`.
+3. **Deterministic Medication Safety:** Checks proposed prescriptions against `data/drug_interactions.csv` (21 documented pairs with medical `source_ref`) and patient `allergies` — never inventing unrecorded warnings.
+4. **AI Summarizer Guardrails:** Produces a 5-line Arabic clinical summary and a plain-language patient explanation (`<= 120` words ending with `"الكلام ده شرح لملفك، والقرار للدكتور"`), backed by caching and a deterministic fallback (`builtin-hybrid-cardio-ai`).
 
 ---
 
-## 2. Current Project Structure (`src/`)
-- `src/app/page.tsx` — Login screen (50/50 Split Screen) + quick demo login and new patient registration (`/api/auth/register`).
-- `src/app/patient/page.tsx` — Patient Portal (Sidebar + Vertical Timeline + Medical Green `ActivityHeatmap` + image/PDF upload for prescriptions and labs + QR generation).
-- `src/app/doctor/page.tsx` — Doctor Portal (Patient Directory + QR verification + 4-step consultation workflow).
+## 2. Project Structure
+- `src/app/page.tsx` — Login screen (50/50 Split Screen) + demo login & registration (`/api/auth/register`).
+- `src/app/patient/page.tsx` — Patient Portal (Timeline, `ActivityHeatmap`, consent requests, QR/code sharing, access log).
+- `src/app/doctor/page.tsx` — Doctor Portal (Patient search, consent request & code/QR redeem, record tabs, prescription & interaction alert).
 - `src/app/kaggle/page.tsx` — Data explorer for `data/kaggle_heart_disease_benchmark.csv`.
-- `src/components/` — `MedixNav.tsx` (Floating Top + Bottom Dock + Dark Mode), `ActivityHeatmap.tsx`, `icons.tsx` (`react-iconly`).
-- `src/lib/ai/` — `clinical-kb.ts`, `summarizer-agent.ts`, `safety-agent.ts`, `voice-agent.ts`.
-- `src/lib/store.ts` & `src/lib/upload.ts` — Demo data store and file uploads to `public/uploads/`.
-- `supabase/migrations/001_initial_schema.sql` — PostgreSQL + RLS schema ready for Supabase integration.
+- `src/app/api/` — Next.js Route Handlers:
+  - Auth: `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`, `/api/auth/register`
+  - Consent & QR: `/api/consent/request`, `/api/consent/pending`, `/api/consent/[id]/approve`, `/api/consent/[id]/reject`, `/api/consent/[id]/revoke`, `/api/consent/redeem`, `/api/qr/generate`, `/api/qr/verify`
+  - Patient & Clinical: `/api/patients`, `/api/patients/[id]/record`, `/api/patients/[id]/medications`, `/api/patients/[id]/labs`, `/api/patients/[id]/hospitalizations`, `/api/patients/[id]/access-log`, `/api/prescriptions`, `/api/visits`, `/api/drugs`
+  - AI & Health: `/api/ai/summary`, `/api/ai/check-meds`, `/api/ai/patient-chat`, `/api/ai/voice-extract`, `/api/health`, `/api/kaggle`
+- `src/lib/ai/` — `clinical-kb.ts`, `summarizer-agent.ts`, `safety-agent.ts`, `voice-agent.ts`, `llm-client.ts`.
+- `supabase/migrations/` — `001_initial_schema.sql`, `002_clinical_interactions_consent_audit.sql`.
+- `data/` — Synthetic CSV datasets (`patients.csv` for `P001`–`P015`, `doctors.csv`, `drugs.csv`, `drug_interactions.csv`, `medications.csv`, `labs.csv`, `visits.csv`, `hospitalizations.csv`).
+- `scripts/` — `seed.mts` (`npm run seed` / `npm run seed:dry`) and `eval-mvp.mts` (`npm run eval`).
+- `docs/` — Project documentation:
+  - [`docs/demo-script.md`](docs/demo-script.md) — 6-minute demo script & fallback plan
+  - [`docs/slides.md`](docs/slides.md) — 10-slide presentation content
+  - [`docs/test-log.md`](docs/test-log.md) — 10-case evaluation log & integration bug tracker
 
 ---
 
-## 3. Visual Identity
-- **Design System:** **Ink & Signal** (warm light mode + `Dark Mode`) with **Medical Green** (`#059669` / `#10b981`) as the primary accent.
-- **Icons:** `react-iconly` (`curved` set).
+## 3. Setup, Seed & Evaluation
 
----
+### Prerequisites
+1. Copy `.env.local.example` to `.env.local` and fill in your Supabase credentials (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`), plus optional `GEMINI_API_KEY` / `OPENAI_API_KEY`.
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
 
-## 4. Quick Start & Demo Accounts
+### Database Seed & Dev Server
 ```bash
-npm install
-npm run dev      # http://localhost:3000
+npm run seed:dry   # Validate CSV data without writing to DB
+npm run seed       # Reset and seed synthetic patients, doctors, drugs & interactions
+npm run dev        # Start Next.js on http://localhost:3000
 ```
-- **Patients:** `patient1`..`patient7` (Password: `pass101`..`pass107`)
-- **Doctors:** `dr.ahmed` or `dr.sara` (Password: `doctor123`)
+
+### Run 10-Case MVP Evaluation
+With the server running and `.env.local` configured:
+```bash
+MEDIX_BASE_URL=http://localhost:3000 npm run eval
+```
+*(In PowerShell: `$env:MEDIX_BASE_URL="http://localhost:3000"; npm run eval`)*
 
 ---
 
-## 5. Planned Next Milestones
-- [ ] **Dual Onboarding:** Create patient accounts from the clinic using a mobile number + `Claim Code` with duplicate prevention.
-- [ ] **Dynamic Rotating QR:** Rotate QR codes every 60–90 seconds + `6-digit PIN`, decoupling consultation session duration (20–30 minutes) and notifying the patient.
-- [ ] **Flexible Care Plan for All Specialties:** 3 fixed core sections (Treatment, Emergency, Follow-up) + optional specialty-specific badges.
-- [ ] **Direct Doctor QR Access** without mandatory login + full integration with Supabase Auth & Storage.
+## 4. Demo Accounts (Synthetic Data)
+- **Patients (`P001`–`P015`):** `patient1`..`patient15` (Passwords: `pass101`..`pass115`)
+  - `P001` (`patient1` / `pass101`) — Warfarin + Penicillin allergy (key high-risk demo scenario with `Ibuprofen`)
+  - `P004` (`patient4` / `pass104`) — No interaction scenario (`Metformin` + `Paracetamol`)
+  - `P007` (`patient7` / `pass107`) — Drug allergy scenario (`Penicillin` / `Amoxicillin`)
+  - `P014`, `P015` (`patient14`, `patient15`) — Thin records (first visit only)
+- **Doctors:** `dr.ahmed` or `dr.sara` (Password: `doctor123`)

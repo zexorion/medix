@@ -17,6 +17,7 @@ import {
   SparkIcon,
 } from "@/components/icons";
 import { MedixNav } from "@/components/MedixNav";
+import { PatientPortalSkeleton } from "@/components/MedixSkeleton";
 import { ActivityHeatmap, type ActivityDay } from "@/components/ActivityHeatmap";
 import type { PatientFullRecord, UserProfile } from "@/types/medix";
 
@@ -226,7 +227,7 @@ export default function PatientPage() {
   }
 
   if (!record || !user) {
-    return <div className="p-8 text-center text-sm font-semibold text-muted">جاري تحميل السجل الطبي...</div>;
+    return <PatientPortalSkeleton />;
   }
 
   const { patient, kpis } = record;
@@ -337,7 +338,7 @@ export default function PatientPage() {
 
       <main className="mx-auto grid max-w-7xl gap-6 px-4 pt-4 pb-8 lg:grid-cols-12">
         {/* ── Left/Start Profile Sidebar (single main scrollbar, clean sticky below header) ── */}
-        <aside className="lg:sticky lg:top-[62px] lg:col-span-5 lg:self-start">
+        <aside className="lg:sticky lg:top-15 lg:col-span-5 lg:self-start">
           <div className="flex flex-col space-y-3.5">
             <div
               style={{ backgroundImage: getPatientAvatarGradient(record) }}
@@ -510,7 +511,7 @@ export default function PatientPage() {
         </aside>
 
         {/* ── Right/End Main Column: Vertical Timeline ── */}
-        <section className="lg:col-span-7">
+        <section className="lg:col-span-7 lg:min-h-[calc(100vh-8.5rem)]">
           {(pendingRequests.length > 0 || activeConsents.length > 0) && (
             <div className="mb-5 space-y-3">
               {pendingRequests.map((req) => (

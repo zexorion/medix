@@ -18,6 +18,7 @@ import { Toast } from "@/components/Toast";
 import { ConsentRequestModal } from "@/components/doctor/ConsentRequestModal";
 import { PatientFileTabs } from "@/components/doctor/PatientFileTabs";
 import { PrescriptionForm } from "@/components/doctor/PrescriptionForm";
+import { DoctorPortalSkeleton } from "@/components/MedixSkeleton";
 import type {
   CarePlanExtraction,
   DrugSafetyResponse,
@@ -282,7 +283,7 @@ export default function DoctorPage() {
     }
   }
 
-  if (!doctor) return null;
+  if (!doctor) return <DoctorPortalSkeleton />;
 
   const filtered = patients.filter((p) => {
     if (!query.trim()) return true;

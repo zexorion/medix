@@ -169,6 +169,22 @@ $$;
 REVOKE ALL ON FUNCTION public.reset_clinical_demo_data() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reset_clinical_demo_data() TO service_role;
 
+CREATE OR REPLACE FUNCTION public.delete_user_account(target_auth_user_id UUID)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  ALTER TABLE public.access_logs DISABLE TRIGGER trg_access_logs_append_only;
+  DELETE FROM public.profiles WHERE auth_user_id = target_auth_user_id;
+  ALTER TABLE public.access_logs ENABLE TRIGGER trg_access_logs_append_only;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_user_account(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.delete_user_account(UUID) TO service_role;
+
 -- 8. Consent-aware RLS helper & strict policies
 ALTER TABLE public.drugs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.drug_interactions ENABLE ROW LEVEL SECURITY;

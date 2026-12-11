@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { PROFILE_SELECT_COLUMNS } from "@/lib/auth";
 import { createSupabaseAdminClient, createSupabaseRouteClient } from "@/lib/supabase/server";
+import {
+  validateFullName,
+  validatePassword,
+  validatePhone,
+  validateUsername,
+} from "@/lib/validation";
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
@@ -12,32 +18,31 @@ export async function POST(req: Request) {
   const username = String(body.username || "").trim().toLowerCase();
   const password = String(body.password || "");
   const role = body.role === "doctor" ? "doctor" : "patient";
-  const phone = String(body.phone || "").trim();
+  const rawPhone = String(body.phone || "").trim();
   const ageNum = Number(body.age);
   const age = Number.isFinite(ageNum) && ageNum > 0 && ageNum < 130 ? Math.round(ageNum) : 30;
   const gender = String(body.gender || "ذكر").trim() || "ذكر";
-  const bloodType = String(body.blood_type || "O+").trim() || "O+";
+  const bloodType = String(body.blood_type || "غير معروف").trim() || "غير معروف";
   const specialty = role === "doctor" ? String(body.specialty || "الباطنة والسكري").trim() : "";
   const clinicName = role === "doctor" ? String(body.clinic_name || "عيادة Medix").trim() : "";
 
-  if (fullName.length < 2) {
-    return NextResponse.json(
-      { error: "يرجى إدخال الاسم الكامل بشكل صحيح" },
-      { status: 422 }
-    );
+  const nameCheck = validateFullName(fullName);
+  if (!nameCheck.isValid) {
+    return NextResponse.json({ error: nameCheck.error }, { status: 422 });
   }
-  if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
-    return NextResponse.json(
-      { error: "اسم المستخدم يجب أن يكون 3 أحرف إنجليزية أو أرقام على الأقل بدون مسافات" },
-      { status: 422 }
-    );
+  const userCheck = validateUsername(username);
+  if (!userCheck.isValid) {
+    return NextResponse.json({ error: userCheck.error }, { status: 422 });
   }
-  if (password.length < 6) {
-    return NextResponse.json(
-      { error: "كلمة المرور يجب أن تكون 6 أحرف على الأقل" },
-      { status: 422 }
-    );
+  const phoneCheck = rawPhone ? validatePhone(rawPhone) : { isValid: true, normalized: "" };
+  if (!phoneCheck.isValid) {
+    return NextResponse.json({ error: phoneCheck.error }, { status: 422 });
   }
+  const passCheck = validatePassword(password);
+  if (!passCheck.isValid) {
+    return NextResponse.json({ error: passCheck.error }, { status: 422 });
+  }
+  const phone = phoneCheck.normalized || "";
 
   const admin = createSupabaseAdminClient();
   const { data: existing } = await admin

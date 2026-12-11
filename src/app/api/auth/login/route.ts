@@ -25,12 +25,13 @@ export async function POST(req: Request) {
     const { data: matchedProfile } = await admin
       .from("profiles")
       .select("email")
-      .eq("username", rawIdentifier)
+      .or(`username.eq.${rawIdentifier},phone.eq.${rawIdentifier}`)
+      .limit(1)
       .maybeSingle();
 
     if (!matchedProfile?.email) {
       return NextResponse.json(
-        { error: "اسم المستخدم أو كلمة المرور غير صحيحة" },
+        { error: "اسم المستخدم أو رقم الموبايل أو كلمة المرور غير صحيحة" },
         { status: 401 }
       );
     }

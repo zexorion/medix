@@ -274,6 +274,7 @@ async function main() {
     if (passedCount !== 10) process.exitCode = 1;
   } finally {
     for (const uid of createdAuthIds) {
+      await sb.rpc("delete_user_account", { target_auth_user_id: uid });
       await sb.auth.admin.deleteUser(uid).catch(() => {});
     }
   }

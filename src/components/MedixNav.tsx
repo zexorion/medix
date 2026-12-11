@@ -1,5 +1,7 @@
 "use client";
 
+import { ProgressiveBlur } from "@/components/ProgressiveBlur";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
@@ -96,6 +98,12 @@ export function MedixNav({
 }: MedixNavProps) {
   const [dark, setDark] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(280);
   const [isResizing, setIsResizing] = useState(false);
@@ -105,20 +113,55 @@ export function MedixNav({
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const accountRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [scrollEdges, setScrollEdges] = useState({ top: false, bottom: false });
+
+  const updateScrollEdges = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const top = el.scrollTop > 4;
+    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight > 4;
+    setScrollEdges((prev) =>
+      prev.top === top && prev.bottom === bottom ? prev : { top, bottom }
+    );
+  }, []);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    el.scrollTop = 0;
+    updateScrollEdges();
+  }, [portalLabel, updateScrollEdges]);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    updateScrollEdges();
+    const observer = new ResizeObserver(updateScrollEdges);
+    observer.observe(el);
+    if (el.firstElementChild) {
+      observer.observe(el.firstElementChild);
+    }
+    return () => observer.disconnect();
+  }, [updateScrollEdges, portalLabel, children]);
 
   const toggleSection = (key: string) => {
     setCollapsedSections((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !notifOpen && !settingsOpen) return;
     const onPointerDown = (e: MouseEvent) => {
-      if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
+      if (menuOpen && accountRef.current && !accountRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        setNotifOpen(false);
+        setSettingsOpen(false);
+      }
     };
     document.addEventListener("mousedown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
@@ -126,7 +169,29 @@ export function MedixNav({
       document.removeEventListener("mousedown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [menuOpen]);
+  }, [menuOpen, notifOpen, settingsOpen]);
+
+  async function handleDeleteAccount(e: React.FormEvent) {
+    e.preventDefault();
+    setDeleteError("");
+    setDeleting(true);
+    try {
+      const resp = await fetch("/api/auth/account", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: deletePassword }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(data.error || "تعذر حذف الحساب");
+      }
+      localStorage.removeItem("medix_user");
+      window.location.assign("/");
+    } catch (err: unknown) {
+      setDeleteError(err instanceof Error ? err.message : "حدث خطأ غير متوقع");
+      setDeleting(false);
+    }
+  }
 
   const startResizing = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -353,14 +418,14 @@ export function MedixNav({
         }`}
       >
         <div style={{ width: sidebarWidth }} className="flex h-full shrink-0 flex-col">
-        {/* Top Row: Brand Logo on right + Search icon on left (aligned with canvas top bar) */}
-        <div className="mt-2.5 flex items-center justify-between px-3.5 pt-4 pb-3">
+        {/* Top Row: Brand Logo on right + Search icon on left (aligned with canvas top trigger) */}
+        <div className="mt-2.5 flex items-center justify-between px-3.5 py-2">
           <Link
             href="/"
             aria-label="Medix الرئيسية"
-            className="flex items-center text-signal-strong transition-opacity hover:opacity-80"
+            className="flex h-7 items-center text-signal-strong transition-opacity hover:opacity-80"
           >
-            <MedixLogo className="h-7 w-7" />
+            <MedixLogo className="h-5 w-5" />
           </Link>
 
           <button
@@ -371,7 +436,7 @@ export function MedixNav({
             }}
             aria-label="بحث في القائمة"
             title="بحث"
-            className={`grid h-8 w-8 place-items-center rounded-lg transition-colors ${
+            className={`grid h-7 w-7 place-items-center rounded-lg transition-colors ${
               searchOpen
                 ? "bg-surface text-ink"
                 : "text-muted hover:bg-surface/80 hover:text-ink"
@@ -504,7 +569,10 @@ export function MedixNav({
           >
             <button
               type="button"
-              onClick={() => {}}
+              onClick={() => {
+                setNotifOpen(true);
+                setMenuOpen(false);
+              }}
               className={`group flex w-full items-center ${
                 isCollapsed ? "justify-center px-2" : "justify-between px-2.5"
               } gap-2.5 rounded-xl py-2 text-[13px] font-semibold text-body transition-colors hover:bg-surface/60 hover:text-ink`}
@@ -579,7 +647,13 @@ export function MedixNav({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setMenuOpen(false)}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setConfirmDeleteOpen(false);
+                          setDeletePassword("");
+                          setDeleteError("");
+                          setSettingsOpen(true);
+                        }}
                         className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-body transition-colors hover:bg-field hover:text-ink"
                       >
                         <SettingsIcon className="h-4 w-4" />
@@ -630,7 +704,13 @@ export function MedixNav({
 
                       <button
                         type="button"
-                        onClick={() => setMenuOpen(false)}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setConfirmDeleteOpen(false);
+                          setDeletePassword("");
+                          setDeleteError("");
+                          setSettingsOpen(true);
+                        }}
                         className="group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-body transition-colors hover:bg-field hover:text-ink"
                       >
                         <SettingsIcon className="h-4 w-4 text-muted group-hover:text-ink" />
@@ -760,12 +840,21 @@ export function MedixNav({
 
       {/* ── Main Content Area (Embraced Rounded Canvas) ── */}
       <div
-        className={`min-w-0 flex-1 pb-20 md:my-2.5 md:ml-2.5 md:h-[calc(100vh-1.25rem)] md:overflow-y-auto md:rounded-2xl md:border md:border-line/40 md:bg-bg md:pb-10 md:shadow-[0_1px_3px_rgba(0,0,0,0.03)] ${
+        className={`relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-bg md:my-2.5 md:ml-2.5 md:h-[calc(100vh-1.25rem)] md:rounded-2xl md:border md:border-line/40 md:shadow-[0_1px_3px_rgba(0,0,0,0.03)] ${
           isCollapsed ? "md:mr-2.5" : ""
         }`}
       >
-        {/* Desktop Canvas Sticky Trigger Row (slim glassmorphism) */}
-        <div className="sticky top-0 z-20 hidden items-center gap-2 bg-bg/55 px-4 py-2 backdrop-blur-xl backdrop-saturate-150 md:flex">
+        {/* Top Progressive Fog + Blur (fades in smoothly only when scrolled) */}
+        <ProgressiveBlur
+          position="top"
+          heightClassName="h-16"
+          className={`!z-20 hidden transition-opacity duration-200 md:block ${
+            scrollEdges.top ? "opacity-100" : "opacity-0"
+          }`}
+        />
+
+        {/* Floating Trigger Row (no bar, sits directly on canvas or over soft fog) */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 hidden items-center gap-2 px-4 py-2 md:flex">
           <button
             type="button"
             onClick={() => {
@@ -775,7 +864,7 @@ export function MedixNav({
             }}
             aria-label={isCollapsed ? "إظهار القائمة الجانبية" : "إخفاء القائمة الجانبية"}
             title={isCollapsed ? "إظهار القائمة" : "إخفاء القائمة"}
-            className="grid h-7 w-7 place-items-center rounded-lg text-muted transition-colors hover:bg-field/70 hover:text-ink"
+            className="pointer-events-auto grid h-7 w-7 place-items-center rounded-lg text-muted transition-colors hover:bg-field/70 hover:text-ink"
           >
             <SidebarIcon className="h-4 w-4" />
           </button>
@@ -783,7 +872,23 @@ export function MedixNav({
           <span className="text-xs font-semibold text-muted">{portalLabel}</span>
         </div>
 
-        {children}
+        {/* Scrollable Content Viewport */}
+        <div
+          ref={scrollContainerRef}
+          onScroll={updateScrollEdges}
+          className="min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] pt-2 pb-20 md:pt-11 md:pb-10"
+        >
+          {children}
+        </div>
+
+        {/* Bottom Progressive Fog + Blur (visible when more content below) */}
+        <ProgressiveBlur
+          position="bottom"
+          heightClassName="h-16"
+          className={`!z-20 hidden transition-opacity duration-200 md:block ${
+            scrollEdges.bottom ? "opacity-100" : "opacity-0"
+          }`}
+        />
       </div>
 
       {/* ── Mobile Bottom Tab Bar (Facebook-style 4-5 items) ── */}
@@ -812,6 +917,176 @@ export function MedixNav({
             );
           })}
         </nav>
+      )}
+      {/* ── In-App Notifications Drawer (Slide-over Sidebar) ── */}
+      <AnimatePresence>
+        {notifOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={() => setNotifOpen(false)}
+              aria-hidden="true"
+              className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[2px]"
+            />
+            <motion.aside
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{
+                duration: motionTokens.duration.standard,
+                ease: motionTokens.ease.enter,
+              }}
+              aria-label="مركز الإشعارات"
+              className="fixed inset-y-0 left-0 z-50 flex w-full max-w-md flex-col border-r border-line/50 bg-bg shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-line/40 px-4 py-3.5">
+                <div className="flex items-center gap-2">
+                  <BellIcon className="h-5 w-5 text-signal-strong" />
+                  <div>
+                    <h2 className="text-sm font-extrabold text-ink">الإشعارات</h2>
+                    <p className="text-[11px] text-muted">
+                      متابعة طلبات الموافقة وسجل الوصول الطبي
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen(false)}
+                  aria-label="إغلاق الإشعارات"
+                  className="grid h-7 w-7 place-items-center rounded-lg text-sm font-bold text-muted transition-colors hover:bg-field hover:text-ink"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+                <div className="rounded-xl border border-signal/35 bg-signal-tint/40 px-3 py-2.5 text-right">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-ink">جاهز لاستقبال التنبيهات</span>
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-signal-strong" />
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                    ستظهر هنا إشعارات طلبات الموافقة من الأطباء، تنبيهات انتهاء مدة المشاركة، وتحديثات السجل الطبي.
+                  </p>
+                </div>
+              </div>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* ── Settings Modal (Theme & Remove Account) ── */}
+      {settingsOpen && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-modal-title"
+          onClick={() => !deleting && setSettingsOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md space-y-5 rounded-2xl border border-line bg-surface p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-line/50 pb-3">
+              <div className="flex items-center gap-2">
+                <SettingsIcon className="h-5 w-5 text-signal-strong" />
+                <h2 id="settings-modal-title" className="text-base font-extrabold text-ink">
+                  الإعدادات
+                </h2>
+              </div>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setSettingsOpen(false)}
+                aria-label="إغلاق الإعدادات"
+                className="grid h-7 w-7 place-items-center rounded-lg text-sm font-bold text-muted transition-colors hover:bg-field hover:text-ink"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Theme preference */}
+            <div className="flex items-center justify-between rounded-xl border border-line/60 bg-bg-soft p-3.5">
+              <div>
+                <div className="text-xs font-bold text-ink">المظهر</div>
+                <div className="text-[11px] text-muted">
+                  {dark ? "الوضع الليلي مفعّل" : "الوضع النهاري مفعّل"}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-ink transition-colors hover:bg-field"
+              >
+                {dark ? <SunIcon className="h-3.5 w-3.5" /> : <MoonIcon className="h-3.5 w-3.5" />}
+                <span>{dark ? "نهاري" : "ليلي"}</span>
+              </button>
+            </div>
+
+            {/* Danger Zone: Remove Account */}
+            <div className="space-y-3 rounded-xl border border-danger/30 bg-red-500/5 p-4">
+              <div>
+                <h3 className="text-xs font-extrabold text-danger">حذف الحساب نهائياً</h3>
+                <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                  سيتم مسح حسابك وسجلك الطبي وكافة بياناتك وموافقاتك نهائياً من قاعدة البيانات ولا يمكن التراجع عن ذلك.
+                </p>
+              </div>
+
+              {!confirmDeleteOpen ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteOpen(true)}
+                  className="min-h-[40px] w-full rounded-xl border border-danger/40 bg-surface py-2 text-xs font-bold text-danger transition-colors hover:bg-danger hover:text-white"
+                >
+                  حذف الحساب
+                </button>
+              ) : (
+                <form onSubmit={handleDeleteAccount} className="space-y-2.5 pt-1">
+                  <input
+                    type="password"
+                    dir="ltr"
+                    required
+                    aria-label="أدخل كلمة المرور لتأكيد الحذف"
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    placeholder="أدخل كلمة المرور للتأكيد"
+                    className="w-full rounded-xl border border-danger/30 bg-surface px-3.5 py-2.5 text-left text-xs text-ink outline-none placeholder:text-right placeholder:text-muted focus:ring-2 focus:ring-danger/30"
+                  />
+                  {deleteError && (
+                    <p role="alert" className="text-[11px] font-semibold text-danger">
+                      {deleteError}
+                    </p>
+                  )}
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={() => {
+                        setConfirmDeleteOpen(false);
+                        setDeletePassword("");
+                        setDeleteError("");
+                      }}
+                      className="min-h-[38px] flex-1 rounded-xl bg-field py-2 text-xs font-bold text-ink hover:bg-field-2"
+                    >
+                      إلغاء
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={deleting}
+                      className="min-h-[38px] flex-1 rounded-xl bg-danger py-2 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                    >
+                      {deleting ? "جاري الحذف..." : "تأكيد الحذف النهائي"}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

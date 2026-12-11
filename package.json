@@ -6,7 +6,9 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
-    "lint": "next lint"
+    "lint": "next lint",
+    "seed": "node scripts/seed.mts --reset",
+    "seed:dry": "node scripts/seed.mts --dry-run"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",

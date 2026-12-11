@@ -1,68 +1,69 @@
 import { NextResponse } from "next/server";
-import { getStore } from "@/lib/store";
+import { requireAuth } from "@/lib/auth";
+import { getActiveConsent } from "@/lib/db";
+import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { saveUploadedFile } from "@/lib/upload";
 
-export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
-  const { id } = await context.params;
-  const ctype = req.headers.get("content-type") || "";
+export async function POST(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireAuth(req);
+  if ("error" in auth) return auth.error;
 
-  let name = "";
-  let status = "current";
-  let drug_class = "";
-  let dosage = "";
-  let frequency = "";
-  let start_date = new Date().toISOString().slice(0, 10);
-  let end_date = "";
-  let reaction_severity = "";
-  let notes = "";
-  let prescription_image_url = "";
+  const { id } = await params;
 
-  if (ctype.includes("multipart/form-data")) {
-    const fd = await req.formData();
-    name = String(fd.get("name") || "").trim();
-    status = String(fd.get("status") || "current");
-    drug_class = String(fd.get("drug_class") || "");
-    dosage = String(fd.get("dosage") || "");
-    frequency = String(fd.get("frequency") || "");
-    reaction_severity = String(fd.get("reaction_severity") || "");
-    notes = String(fd.get("notes") || "");
-    const file = fd.get("prescription_image");
-    if (file instanceof File && file.size > 0) {
-      prescription_image_url = await saveUploadedFile(file, "prescriptions");
+  if (auth.user.role === "patient" && auth.user.id !== id) {
+    return NextResponse.json({ error: "غير مصرح" }, { status: 403 });
+  }
+  if (auth.user.role === "doctor") {
+    const consent = await getActiveConsent(auth.user.id, id);
+    if (!consent) {
+      return NextResponse.json({ error: "مطلوب موافقة سارية من المريض" }, { status: 403 });
     }
-  } else {
-    const body = await req.json().catch(() => ({}));
-    name = String(body.name || "").trim();
-    status = body.status || "current";
-    drug_class = String(body.drug_class || "");
-    dosage = String(body.dosage || "");
-    frequency = String(body.frequency || "");
-    start_date = String(body.start_date || start_date);
-    end_date = String(body.end_date || "");
-    reaction_severity = String(body.reaction_severity || "");
-    notes = String(body.notes || "");
-    prescription_image_url = String(body.prescription_image_url || "");
   }
 
-  if (!name || !["current", "past", "allergy"].includes(status)) {
-    return NextResponse.json({ error: "بيانات الدواء غير مكتملة" }, { status: 400 });
+  const fd = await req.formData().catch(() => null);
+  if (!fd) {
+    return NextResponse.json({ error: "صيغة البيانات غير صالحة" }, { status: 400 });
   }
 
-  const store = getStore();
-  const med = {
-    id: store.nextId++,
-    patient_id: id,
-    name,
-    drug_class,
-    dosage,
-    frequency,
-    status: status as "current" | "past" | "allergy",
-    start_date,
-    end_date,
-    reaction_severity,
-    notes,
-    prescription_image_url,
-  };
-  store.medications.unshift(med);
-  return NextResponse.json({ medication: med }, { status: 201 });
+  const name = String(fd.get("name") || "").trim();
+  if (!name) {
+    return NextResponse.json({ error: "اسم الدواء مطلوب" }, { status: 422 });
+  }
+
+  const rawStatus = String(fd.get("status") || "current");
+  const status = ["current", "past", "allergy"].includes(rawStatus) ? rawStatus : "current";
+
+  const file = fd.get("prescription_image");
+  let prescriptionImageUrl = "";
+  if (file instanceof File && file.size > 0) {
+    prescriptionImageUrl = await saveUploadedFile(file, "prescriptions", id);
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: inserted, error } = await admin
+    .from("medications")
+    .insert({
+      patient_id: id,
+      drug_generic: String(fd.get("drug_generic") || name).trim().toLowerCase(),
+      name,
+      drug_class: String(fd.get("drug_class") || "").trim(),
+      dosage: String(fd.get("dosage") || "").trim(),
+      frequency: String(fd.get("frequency") || "").trim(),
+      status,
+      start_date: new Date().toISOString().slice(0, 10),
+      reaction_severity: String(fd.get("reaction_severity") || "").trim(),
+      notes: String(fd.get("notes") || "").trim(),
+      prescription_image_url: prescriptionImageUrl,
+    })
+    .select("*")
+    .single();
+
+  if (error) {
+    return NextResponse.json({ error: "فشل حفظ الدواء" }, { status: 500 });
+  }
+
+  return NextResponse.json({ medication: inserted }, { status: 201 });
 }

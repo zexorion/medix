@@ -28,6 +28,7 @@ interface PatientListItem extends UserProfile {
   labs_count: number;
   hospitalizations_count: number;
   total_iv_fluids_ml: number;
+  consent_status?: "none" | "pending" | "active";
 }
 
 export default function DoctorPage() {
@@ -50,35 +51,117 @@ export default function DoctorPage() {
   const [plan, setPlan] = useState<CarePlanExtraction | null>(null);
   const [recording, setRecording] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
+  const [consentError, setConsentError] = useState("");
+  const [shareToken, setShareToken] = useState<string | null>(null);
+  const [consentExpiresAt, setConsentExpiresAt] = useState<string | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+  const [overrideReason, setOverrideReason] = useState("");
 
   useEffect(() => {
-    const raw = localStorage.getItem("medix_user");
-    if (!raw) { router.push("/"); return; }
-    const u: UserProfile = JSON.parse(raw);
-    if (u.role !== "doctor") { router.push("/patient"); return; }
-    setDoctor(u);
-    fetch("/api/patients").then((r) => r.json()).then((d) => setPatients(d.patients || []));
+    let cancelled = false;
+    (async () => {
+      const resp = await fetch("/api/auth/me");
+      if (!resp.ok) {
+        localStorage.removeItem("medix_user");
+        router.push("/");
+        return;
+      }
+      const { user: u }: { user: UserProfile } = await resp.json();
+      if (cancelled) return;
+      if (u.role !== "doctor") {
+        router.push("/patient");
+        return;
+      }
+      setDoctor(u);
+      localStorage.setItem("medix_user", JSON.stringify(u));
+      const patResp = await fetch("/api/patients");
+      if (patResp.ok) {
+        const d = await patResp.json();
+        if (!cancelled) setPatients(d.patients || []);
+      }
+    })();
+    return () => { cancelled = true; };
   }, [router]);
 
-  async function startConsultation(pid: string) {
+  useEffect(() => {
+    if (!consentExpiresAt || !selectedRecord) {
+      setRemainingSeconds(null);
+      return;
+    }
+    const updateTimer = () => {
+      const diff = Math.max(0, Math.floor((new Date(consentExpiresAt).getTime() - Date.now()) / 1000));
+      setRemainingSeconds(diff);
+      if (diff <= 0) {
+        setSelectedRecord(null);
+        setShareToken(null);
+        setConsentExpiresAt(null);
+        setConsentError("انتهت مدة المشاركة، اطلب موافقة جديدة من المريض.");
+      }
+    };
+    updateTimer();
+    const id = setInterval(updateTimer, 1000);
+    return () => clearInterval(id);
+  }, [consentExpiresAt, selectedRecord]);
+
+  async function refreshPatients() {
+    const patResp = await fetch("/api/patients");
+    if (patResp.ok) {
+      const d = await patResp.json();
+      setPatients(d.patients || []);
+    }
+  }
+
+  async function requestConsent(pid: string) {
+    setConsentError("");
     setSavedMsg("");
-    const [recResp, sumResp] = await Promise.all([
-      fetch(`/api/patients/${pid}/record`),
-      fetch("/api/ai/summary", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ patient_id: pid }),
-      }),
-    ]);
-    const rec: PatientFullRecord = await recResp.json();
-    const sum: PreVisitSummary = await sumResp.json();
+    const r = await fetch("/api/consent/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ patient_id: pid, purpose: "مراجعة الملف الطبي وكتابة روشتة", ttl_minutes: 15 }),
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      setConsentError(d.message || d.error || "تعذر إرسال طلب الموافقة");
+      return;
+    }
+    setSavedMsg("تم إرسال طلب الموافقة للمريض بنجاح. في انتظار موافقته.");
+    refreshPatients();
+  }
+
+  async function startConsultation(pid: string, tokenOverride?: string, expiresOverride?: string) {
+    setSavedMsg("");
+    setConsentError("");
+    const activeToken = tokenOverride ?? shareToken;
+    const headers: Record<string, string> = {};
+    if (activeToken) headers["X-Share-Token"] = activeToken;
+
+    const recResp = await fetch(`/api/patients/${pid}/record`, { headers });
+    if (!recResp.ok) {
+      const errData = await recResp.json().catch(() => ({}));
+      setConsentError(errData.message || "محتاج موافقة المريض أولاً أو انتهت مدة المشاركة.");
+      setSelectedRecord(null);
+      return;
+    }
+    const rec = (await recResp.json()) as PatientFullRecord & {
+      consent?: { expires_at?: string };
+    };
+
+    const sumResp = await fetch("/api/ai/summary", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify({ patient_id: pid }),
+    });
+    const sum: PreVisitSummary = sumResp.ok ? await sumResp.json() : null;
+
     setSelectedRecord(rec);
     setSummary(sum);
+    setConsentExpiresAt(expiresOverride || rec.consent?.expires_at || null);
     setStep(1);
     setDoctorNotes("");
     setPatientNeeds("");
     setProposedMeds("");
     setMedCheck(null);
+    setOverrideReason("");
     setApprovedMeds(rec.current_medications.map((m) => m.name).join("، "));
     setTranscript("");
     setPlan(null);
@@ -87,23 +170,40 @@ export default function DoctorPage() {
   async function handleQrVerify(e: React.FormEvent) {
     e.preventDefault();
     setQrError("");
-    const r = await fetch("/api/qr/verify", {
+    setConsentError("");
+    const trimmed = qrToken.trim();
+    const isSixDigitOrUri = /^\d{6}$/.test(trimmed) || trimmed.toLowerCase().startsWith("medix://share/");
+    const endpoint = isSixDigitOrUri ? "/api/consent/redeem" : "/api/qr/verify";
+    const r = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: qrToken }),
+      body: JSON.stringify(isSixDigitOrUri ? { code: trimmed } : { token: trimmed }),
     });
     const d = await r.json();
-    if (!r.ok) { setQrError(d.error || "رمز غير صالح"); return; }
-    startConsultation(d.patient_id);
+    if (!r.ok) {
+      setQrError(d.message || d.error || "رمز غير صالح أو منتهي الصلاحية");
+      return;
+    }
+    setShareToken(d.share_token || null);
+    setQrToken("");
+    await refreshPatients();
+    startConsultation(d.patient_id, d.share_token, d.expires_at);
   }
 
   async function runSafetyCheck(medsText = proposedMeds) {
     if (!selectedRecord || !medsText.trim()) return;
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (shareToken) headers["X-Share-Token"] = shareToken;
     const r = await fetch("/api/ai/check-meds", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ patient_id: selectedRecord.patient.id, proposed_meds: medsText }),
     });
+    if (r.status === 403) {
+      setSelectedRecord(null);
+      setConsentError("انتهت مدة المشاركة أو تم إلغاؤها من المريض.");
+      return;
+    }
     setMedCheck(await r.json());
   }
 
@@ -121,9 +221,11 @@ export default function DoctorPage() {
 
   async function saveVisit() {
     if (!selectedRecord || !doctor) return;
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (shareToken) headers["X-Share-Token"] = shareToken;
     const r = await fetch("/api/visits", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({
         patient_id: selectedRecord.patient.id,
         doctor_id: doctor.id,
@@ -131,6 +233,7 @@ export default function DoctorPage() {
         doctor_notes: doctorNotes,
         patient_needs: patientNeeds,
         approved_medications: approvedMeds,
+        override_reason: overrideReason || undefined,
         raw_transcript: transcript,
         diet_instructions: plan?.diet_instructions || "",
         exercise_instructions: plan?.exercise_instructions || "",
@@ -139,8 +242,13 @@ export default function DoctorPage() {
         ai_patient_summary: plan?.ai_patient_summary || "",
       }),
     });
+    if (r.status === 403) {
+      setSelectedRecord(null);
+      setConsentError("انتهت مدة المشاركة أو تم إلغاؤها من المريض.");
+      return;
+    }
     if (r.ok) {
-      setSavedMsg("تم اعتماد وحفظ الزيارة الطبية في سجل المريض بنجاح.");
+      setSavedMsg("تم اعتماد وحفظ الزيارة الطبية في سجل المريض بنجاح (العملية متسجلة في سجل وصول المريض).");
       setSelectedRecord(null);
     }
   }
@@ -156,7 +264,11 @@ export default function DoctorPage() {
       portalLabel={selectedRecord ? `العيادة / كشف: ${selectedRecord.patient.full_name}` : "العيادة / دليل المرضى"}
       userName={doctor.full_name}
       userSubtitle={selectedRecord ? "أثناء الكشف السريري" : "طبيب معالج"}
-      onLogout={() => { localStorage.removeItem("medix_user"); router.push("/"); }}
+      onLogout={async () => {
+        await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+        localStorage.removeItem("medix_user");
+        router.push("/");
+      }}
       sections={[
         {
           title: "العيادة",
@@ -214,6 +326,12 @@ export default function DoctorPage() {
             {savedMsg}
           </div>
         )}
+        {consentError && (
+          <div role="alert" aria-live="polite" className="flex items-center gap-2 rounded-2xl border border-danger/30 bg-red-50 p-4 text-sm font-bold text-danger">
+            <DangerIcon className="shrink-0 text-danger" />
+            {consentError}
+          </div>
+        )}
 
         {!selectedRecord ? (
           <>
@@ -266,9 +384,33 @@ export default function DoctorPage() {
                       <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-orange">محاليل: {p.total_iv_fluids_ml} ml</span>
                     </div>
                   </div>
-                  <button onClick={() => startConsultation(p.id)} className="min-h-[44px] w-full rounded-xl bg-ink py-2 text-sm font-bold text-white hover:bg-body">
-                    بدء الكشف الذكي
-                  </button>
+                  <div className="mt-2 flex flex-col gap-2">
+                    <div className="flex items-center justify-between text-xs font-bold">
+                      <span className="text-muted">حالة الموافقة:</span>
+                      <span className={`rounded-full px-2 py-0.5 ${
+                        p.consent_status === "active"
+                          ? "bg-emerald-100 text-ok"
+                          : p.consent_status === "pending"
+                          ? "bg-amber-100 text-orange"
+                          : "bg-field text-muted"
+                      }`}>
+                        {p.consent_status === "active"
+                          ? "موافقة سارية"
+                          : p.consent_status === "pending"
+                          ? "في انتظار المريض"
+                          : "بدون موافقة"}
+                      </span>
+                    </div>
+                    {p.consent_status === "active" ? (
+                      <button onClick={() => startConsultation(p.id)} className="min-h-[44px] w-full rounded-xl bg-ink py-2 text-sm font-bold text-white hover:bg-body">
+                        فتح الملف الطبي
+                      </button>
+                    ) : (
+                      <button onClick={() => requestConsent(p.id)} className="min-h-[44px] w-full rounded-xl border border-ink bg-surface py-2 text-sm font-bold text-ink hover:bg-field">
+                        طلب موافقة المريض
+                      </button>
+                    )}
+                  </div>
                 </article>
               ))}
             </div>
@@ -280,9 +422,17 @@ export default function DoctorPage() {
                 <h2 className="text-lg font-extrabold text-ink">الكشف السريري: {selectedRecord.patient.full_name}</h2>
                 <p className="text-xs text-muted">{selectedRecord.patient.primary_diagnosis}</p>
               </div>
-              <button onClick={() => setSelectedRecord(null)} className="min-h-[40px] rounded-xl border border-line px-3.5 py-1.5 text-sm font-bold hover:bg-field">
-                العودة للدليل
-              </button>
+              <div className="flex items-center gap-2">
+                {remainingSeconds !== null && (
+                  <span dir="ltr" className="rounded-xl bg-signal-tint px-3 py-1.5 font-mono text-xs font-extrabold text-signal-ink">
+                    {String(Math.floor(remainingSeconds / 60)).padStart(2, "0")}:
+                    {String(remainingSeconds % 60).padStart(2, "0")}
+                  </span>
+                )}
+                <button onClick={() => { setSelectedRecord(null); setConsentExpiresAt(null); }} className="min-h-[40px] rounded-xl border border-line px-3.5 py-1.5 text-sm font-bold hover:bg-field">
+                  العودة للدليل
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4" role="tablist" aria-label="خطوات الكشف">
@@ -309,6 +459,21 @@ export default function DoctorPage() {
             {step === 1 && summary && (
               <div className="space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-xs">
                 <div className="rounded-xl bg-signal-tint/60 p-3.5 text-sm font-semibold text-ink">{summary.executive_summary}</div>
+                {summary.summary_lines && summary.summary_lines.length > 0 && (
+                  <div className="rounded-xl border border-line bg-bg-soft p-3.5">
+                    <div className="mb-2 flex items-center justify-between text-xs font-bold text-ink">
+                      <span>ملخص الـ 5 سطور السريري</span>
+                      <span className="font-mono text-[11px] text-muted">
+                        {summary.cached ? "cached" : summary.model || summary.engine}
+                      </span>
+                    </div>
+                    <ol className="list-decimal space-y-1 pr-5 text-xs font-medium text-body">
+                      {summary.summary_lines.map((line, idx) => (
+                        <li key={idx}>{line}</li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
                 {summary.iv_summary.fluid_overload_alert && (
                   <div role="alert" className="flex items-center gap-2 rounded-xl border border-danger/30 bg-red-50 p-3.5 text-sm font-bold text-danger">
                     <DangerIcon className="shrink-0 text-danger" />
@@ -379,8 +544,12 @@ export default function DoctorPage() {
                       <div key={i} className={`rounded-xl border p-3.5 text-sm ${
                         r.status === "contraindicated" ? "border-danger/30 bg-red-50 text-danger" : r.status === "caution" ? "border-orange/30 bg-amber-50 text-orange" : "border-ok/30 bg-emerald-50 text-ok"
                       }`}>
-                        <div className="font-bold">{r.drug_name} ({r.drug_class}) — {r.status}</div>
+                        <div className="font-bold">{r.badge} {r.drug_name} ({r.drug_class}) — {r.severity ? r.severity.toUpperCase() : r.status}</div>
                         <ul className="mt-1 list-disc pr-5 text-xs">{r.reasons.map((rs, j) => <li key={j}>{rs}</li>)}</ul>
+                        {r.management && <div className="mt-1 text-xs font-semibold">التوصية: {r.management}</div>}
+                        {r.sources && r.sources.length > 0 && (
+                          <div className="mt-1 text-[11px] font-bold opacity-80">المصدر المرجعي: {r.sources.join(" | ")}</div>
+                        )}
                         {r.alternatives.length > 0 && <div className="mt-1 text-xs font-bold">البدائل المقترحة: {r.alternatives.join("، ")}</div>}
                       </div>
                     ))}

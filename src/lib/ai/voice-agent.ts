@@ -1,3 +1,4 @@
+import { callLlmJson } from "./llm-client";
 import type { CarePlanExtraction } from "@/types/medix";
 
 export function extractCarePlan(transcript: string, patientName = ""): CarePlanExtraction {
@@ -46,5 +47,34 @@ export function extractCarePlan(transcript: string, patientName = ""): CarePlanE
     lifestyle_warnings: warnStr,
     follow_up_plan: fupStr,
     ai_patient_summary: `${prefix}1) الأكل والسوائل: ${dietStr}. 2) الحركة: ${exerStr}. 3) علامات الطوارئ: ${warnStr}. 4) المتابعة: ${fupStr}.`,
+  };
+}
+
+export async function extractCarePlanWithLlm(
+  transcript: string,
+  patientName = ""
+): Promise<CarePlanExtraction> {
+  const fallback = extractCarePlan(transcript, patientName);
+  const llm = await callLlmJson<{
+    diet_instructions?: string;
+    exercise_instructions?: string;
+    lifestyle_warnings?: string;
+    follow_up_plan?: string;
+    ai_patient_summary?: string;
+  }>(
+    `You organize a doctor's Arabic post-visit dictation into a clear structured care plan. Return JSON only with keys: diet_instructions, exercise_instructions, lifestyle_warnings, follow_up_plan, ai_patient_summary. Do not invent new medications or diagnoses.`,
+    { patient_name: patientName, transcript: fallback.raw_transcript },
+    { temperature: 0.1, maxTokens: 500 }
+  );
+
+  if (!llm?.data) return fallback;
+  return {
+    engine: `llm (${llm.model})`,
+    raw_transcript: fallback.raw_transcript,
+    diet_instructions: String(llm.data.diet_instructions || fallback.diet_instructions),
+    exercise_instructions: String(llm.data.exercise_instructions || fallback.exercise_instructions),
+    lifestyle_warnings: String(llm.data.lifestyle_warnings || fallback.lifestyle_warnings),
+    follow_up_plan: String(llm.data.follow_up_plan || fallback.follow_up_plan),
+    ai_patient_summary: String(llm.data.ai_patient_summary || fallback.ai_patient_summary),
   };
 }

@@ -1,0 +1,4 @@
+patient_username,admission_date,discharge_date,hospital_name,department,crisis_reason,summary,fluid_name,quantity_ml,infusion_rate,administered_date
+patient1,2025-12-10,2025-12-15,مستشفى دار الفؤاد,العناية المركزة للقلب,أزمة ذبحة صدرية غير مستقرة,تم إجراء قسطرة استكشافية وضبط الجرعات,Normal Saline 0.9%,1200,80 ml/hr,2025-12-11
+patient1,2025-12-10,2025-12-15,مستشفى دار الفؤاد,العناية المركزة للقلب,أزمة ذبحة صدرية غير مستقرة,تم إجراء قسطرة استكشافية وضبط الجرعات,Ringer Lactate,1100,60 ml/hr,2025-12-12
+patient3,2026-05-12,2026-05-18,مستشفى القصر العيني,رعاية القلب,احتقان رئوي حاد,استجاب للمدرات الوريدية مع تقليل السوائل,Normal Saline 0.9%,2500,60 ml/hr,2026-05-13

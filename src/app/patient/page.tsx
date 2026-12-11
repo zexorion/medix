@@ -14,12 +14,29 @@ import {
   PlusIcon,
   ScanIcon,
   ShowIcon,
+  SparkIcon,
 } from "@/components/icons";
 import { MedixNav } from "@/components/MedixNav";
 import { ActivityHeatmap, type ActivityDay } from "@/components/ActivityHeatmap";
 import type { PatientFullRecord, UserProfile } from "@/types/medix";
 
 type TimelineFilter = "all" | "visits" | "meds" | "labs" | "hosps";
+
+const AVATAR_GRADIENTS = [
+  "linear-gradient(135deg, #3ecf8e 0%, #10b981 55%, #065f46 100%)",
+  "linear-gradient(315deg, #6ee7b7 0%, #24b47e 50%, #064e3b 100%)",
+  "linear-gradient(45deg, #059669 0%, #3ecf8e 55%, #a7f3d0 100%)",
+  "linear-gradient(225deg, #14b8a6 0%, #24b47e 55%, #047857 100%)",
+  "linear-gradient(160deg, #a7f3d0 0%, #10b981 50%, #064e3b 100%)",
+  "linear-gradient(340deg, #047857 0%, #3ecf8e 55%, #2dd4bf 100%)",
+];
+
+function getPatientAvatarGradient(record: PatientFullRecord): string {
+  const seed = record.patient.id
+    .split("")
+    .reduce((acc, ch, idx) => acc + ch.charCodeAt(0) * (idx + 1), 0);
+  return AVATAR_GRADIENTS[seed % AVATAR_GRADIENTS.length];
+}
 
 export default function PatientPage() {
   const router = useRouter();
@@ -31,6 +48,40 @@ export default function PatientPage() {
   const [addPanel, setAddPanel] = useState<"none" | "med" | "lab" | "hosp">("none");
   const [qrModal, setQrModal] = useState<{ token: string; qr_data_url: string; expires_at: string } | null>(null);
   const [rxModal, setRxModal] = useState<{ title: string; url: string } | null>(null);
+  const [pendingRequests, setPendingRequests] = useState<
+    { consent_id: string; doctor_name: string; specialty: string; clinic: string; purpose: string; ttl_minutes: number }[]
+  >([]);
+  const [activeConsents, setActiveConsents] = useState<
+    { consent_id: string; doctor_name: string; specialty: string; clinic: string; expires_at: string }[]
+  >([]);
+  const [accessLogs, setAccessLogs] = useState<
+    { id: number; doctor_name: string; specialty: string; action: string; at: string }[]
+  >([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatMessages, setChatMessages] = useState<{ role: "user" | "assistant"; text: string }[]>([]);
+
+  async function handleChatAsk(question: string) {
+    const q = question.trim();
+    if (!q || !record) return;
+    setChatInput("");
+    setChatMessages((prev) => [...prev, { role: "user", text: q }]);
+
+    try {
+      const resp = await fetch("/api/ai/patient-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q }),
+      });
+      const data = await resp.json();
+      const answer = resp.ok && data.answer ? data.answer : "تعذر تحليل السؤال حالياً.";
+      setChatMessages((prev) => [...prev, { role: "assistant", text: answer }]);
+    } catch {
+      setChatMessages((prev) => [
+        ...prev,
+        { role: "assistant", text: "حدث خطأ في الاتصال بالمساعد الطبي." },
+      ]);
+    }
+  }
 
   const [medForm, setMedForm] = useState({ status: "current", name: "", drug_class: "", dosage: "", frequency: "", reaction_severity: "", notes: "" });
   const [medFile, setMedFile] = useState<File | null>(null);
@@ -39,18 +90,74 @@ export default function PatientPage() {
   const [hospForm, setHospForm] = useState({ hospital_name: "", department: "", admission_date: new Date().toISOString().slice(0, 10), discharge_date: "", crisis_reason: "", summary: "" });
   const [ivRows, setIvRows] = useState([{ fluid_name: "", quantity_ml: "", infusion_rate: "" }]);
 
+  async function loadConsentAndLogs(pid: string) {
+    const [consRes, logsRes] = await Promise.all([
+      fetch("/api/consent/pending"),
+      fetch(`/api/patients/${pid}/access-log`),
+    ]);
+    if (consRes.ok) {
+      const d = await consRes.json();
+      setPendingRequests(d.requests || []);
+      setActiveConsents(d.active_consents || []);
+    }
+    if (logsRes.ok) {
+      const d = await logsRes.json();
+      setAccessLogs(d.entries || []);
+    }
+  }
+
   async function loadRecord(pid: string) {
     const r = await fetch(`/api/patients/${pid}/record`);
     if (r.ok) setRecord(await r.json());
+    loadConsentAndLogs(pid);
+  }
+
+  async function handleApproveConsent(consentId: string, ttlMinutes = 15) {
+    if (!user) return;
+    const r = await fetch(`/api/consent/${consentId}/approve`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ttl_minutes: ttlMinutes }),
+    });
+    if (r.ok) {
+      const d = await r.json();
+      setQrModal({ token: d.code, qr_data_url: d.qr_data_url, expires_at: d.expires_at });
+      loadConsentAndLogs(user.id);
+    }
+  }
+
+  async function handleRejectConsent(consentId: string) {
+    if (!user) return;
+    await fetch(`/api/consent/${consentId}/reject`, { method: "POST" });
+    loadConsentAndLogs(user.id);
+  }
+
+  async function handleRevokeConsent(consentId: string) {
+    if (!user) return;
+    await fetch(`/api/consent/${consentId}/revoke`, { method: "POST" });
+    loadConsentAndLogs(user.id);
   }
 
   useEffect(() => {
-    const raw = localStorage.getItem("medix_user");
-    if (!raw) { router.push("/"); return; }
-    const u: UserProfile = JSON.parse(raw);
-    if (u.role !== "patient") { router.push("/doctor"); return; }
-    setUser(u);
-    loadRecord(u.id);
+    let cancelled = false;
+    (async () => {
+      const resp = await fetch("/api/auth/me");
+      if (!resp.ok) {
+        localStorage.removeItem("medix_user");
+        router.push("/");
+        return;
+      }
+      const { user: u }: { user: UserProfile } = await resp.json();
+      if (cancelled) return;
+      if (u.role !== "patient") {
+        router.push("/doctor");
+        return;
+      }
+      setUser(u);
+      localStorage.setItem("medix_user", JSON.stringify(u));
+      loadRecord(u.id);
+    })();
+    return () => { cancelled = true; };
   }, [router]);
 
   async function handleGenerateQr() {
@@ -164,7 +271,11 @@ export default function PatientPage() {
       portalLabel={`السجل الطبي / ${TAB_LABELS[tab]}`}
       userName={patient.full_name}
       onQrClick={handleGenerateQr}
-      onLogout={() => { localStorage.removeItem("medix_user"); router.push("/"); }}
+      onLogout={async () => {
+        await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+        localStorage.removeItem("medix_user");
+        router.push("/");
+      }}
       sections={[
         {
           title: "السجل الطبي",
@@ -224,30 +335,52 @@ export default function PatientPage() {
       ]}
     >
 
-      <main className="mx-auto grid max-w-6xl gap-8 px-4 pt-4 pb-8 lg:grid-cols-12">
-        {/* ── Left/Start Profile Sidebar (pinned flush below sticky header) ── */}
-        <aside className="space-y-6 lg:sticky lg:top-[60px] lg:col-span-4 lg:self-start">
-          <div className="space-y-4">
-            <div className="h-16 w-16 rounded-full bg-gradient-to-br from-signal-strong via-orange to-sky shadow-sm ring-2 ring-surface" />
+      <main className="mx-auto grid max-w-7xl gap-6 px-4 pt-4 pb-8 lg:grid-cols-12">
+        {/* ── Left/Start Profile Sidebar (single main scrollbar, clean sticky below header) ── */}
+        <aside className="lg:sticky lg:top-[62px] lg:col-span-5 lg:self-start">
+          <div className="flex flex-col space-y-3.5">
+            <div
+              style={{ backgroundImage: getPatientAvatarGradient(record) }}
+              title={
+                record.total_iv_fluids_ml > 2000 || record.lab_tests.some((l) => l.status === "critical")
+                  ? "حالة تتطلب انتباهاً (قيم حرجة أو سوائل مرتفعة)"
+                  : patient.full_name
+              }
+              className="h-12 w-12 shrink-0 rounded-full shadow-sm ring-2 ring-surface"
+            />
 
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-extrabold text-ink">{patient.full_name}</h1>
-                <HeartIcon className="text-signal-strong" />
+            <div className="shrink-0 space-y-2">
+              <div>
+                <h1 className="text-lg font-extrabold text-ink">{patient.full_name}</h1>
+                <p dir="ltr" className="mt-0.5 w-fit font-[family-name:var(--font-figtree)] text-xs font-normal text-muted">
+                  {patient.phone || "0101 234 5678"}
+                </p>
               </div>
-              <p className="mt-0.5 text-xs font-medium text-muted">
-                {patient.age} سنة · {patient.gender} · فصيلة {patient.blood_type}
-              </p>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center rounded-lg bg-field px-2.5 py-1 text-[11px] font-semibold text-body">
+                  {patient.age} سنة
+                </span>
+                <span className="inline-flex items-center rounded-lg bg-field px-2.5 py-1 text-[11px] font-semibold text-body">
+                  {patient.gender}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-lg bg-field px-2.5 py-1 text-[11px] font-semibold text-body">
+                  <span>فصيلة</span>
+                  <span dir="ltr" className="font-[family-name:var(--font-figtree)] font-bold text-ink">
+                    {patient.blood_type}
+                  </span>
+                </span>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs font-semibold text-body">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-line/70 bg-surface px-3 py-1 text-xs font-semibold text-body">
                 {patient.primary_diagnosis}
               </span>
             </div>
 
-            {/* 3-Column Metric Row (First seen / Sessions / Revenue equivalent) */}
-            <div className="grid grid-cols-3 gap-3 border-y border-line py-4">
+            {/* 3-Column Metric Row */}
+            <div className="grid shrink-0 grid-cols-3 gap-3 border-y border-line py-2.5">
               <div>
                 <div className="text-xs font-medium text-muted">الأدوية الحالية</div>
                 <div className="mt-1 font-[family-name:var(--font-figtree)] text-sm font-bold text-ink">
@@ -285,11 +418,144 @@ export default function PatientPage() {
                 </div>
               )}
             </div>
+
+            {/* Patient-Scoped Clinical Copilot (Modern Compact AI Chat) */}
+            <div className="flex h-[250px] flex-col overflow-hidden rounded-2xl border border-line/60 bg-surface">
+              {/* Minimal Header */}
+              <div className="flex items-center justify-between border-b border-line/40 px-4 py-2.5">
+                <div className="flex items-center gap-2">
+                  <SparkIcon className="h-4 w-4 text-signal" />
+                  <span className="text-xs font-extrabold text-ink">المساعد الطبي الذكي</span>
+                </div>
+                {chatMessages.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setChatMessages([])}
+                    className="text-[11px] font-semibold text-muted transition-colors hover:text-ink"
+                  >
+                    محادثة جديدة
+                  </button>
+                )}
+              </div>
+
+              {/* Scrollable Messages Area */}
+              <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3 text-xs">
+                {chatMessages.length === 0 ? (
+                  <div className="flex h-full flex-col items-center justify-center gap-2 py-4 text-center">
+                    <div className="grid h-9 w-9 place-items-center rounded-xl bg-signal-tint text-signal">
+                      <SparkIcon className="h-4 w-4" />
+                    </div>
+                    <p className="max-w-[220px] text-[12px] leading-relaxed text-muted">
+                      اسألني أي سؤال عن أدوية المريض، حساسياته، أو تحاليله من السجل.
+                    </p>
+                  </div>
+                ) : (
+                  chatMessages.map((msg, idx) =>
+                    msg.role === "user" ? (
+                      <div key={idx} className="flex justify-start">
+                        <div className="max-w-[85%] rounded-2xl bg-field px-3.5 py-2 text-xs font-semibold leading-relaxed text-ink">
+                          {msg.text}
+                        </div>
+                      </div>
+                    ) : (
+                      <div key={idx} className="flex items-start gap-2.5">
+                        <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-signal-tint text-signal">
+                          <SparkIcon className="h-3.5 w-3.5" />
+                        </span>
+                        <p className="flex-1 pt-0.5 text-xs leading-relaxed text-body">
+                          {msg.text}
+                        </p>
+                      </div>
+                    )
+                  )
+                )}
+              </div>
+
+              {/* Modern Pill Composer Input */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleChatAsk(chatInput);
+                }}
+                className="p-3 pt-1"
+              >
+                <div className="flex items-center gap-2 rounded-2xl border border-line/70 bg-bg-soft px-3 py-1.5 transition-colors focus-within:border-line-strong">
+                  <input
+                    type="text"
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    placeholder="اسأل عن سجل المريض..."
+                    style={{ outline: "none" }}
+                    className="min-h-[32px] flex-1 border-0 bg-transparent text-xs text-ink placeholder:text-muted"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!chatInput.trim()}
+                    aria-label="إرسال"
+                    className={`grid h-7 w-7 shrink-0 place-items-center rounded-full transition-all ${
+                      chatInput.trim()
+                        ? "bg-signal text-[#171717] hover:opacity-90"
+                        : "bg-field text-muted opacity-60"
+                    }`}
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
+                      <path d="M12 19V5" />
+                      <path d="m5 12 7-7 7 7" />
+                    </svg>
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </aside>
 
-        {/* ── Right/End Main Column: Vertical Timeline (visitors.now style) ── */}
-        <section className="lg:col-span-8">
+        {/* ── Right/End Main Column: Vertical Timeline ── */}
+        <section className="lg:col-span-7">
+          {(pendingRequests.length > 0 || activeConsents.length > 0) && (
+            <div className="mb-5 space-y-3">
+              {pendingRequests.map((req) => (
+                <div key={req.consent_id} className="rounded-2xl border border-orange/40 bg-amber-50/70 p-4 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-extrabold text-ink">طلب موافقة من {req.doctor_name}</div>
+                      <div className="text-xs text-muted">{req.specialty} {req.clinic ? `· ${req.clinic}` : ""} — {req.purpose}</div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleApproveConsent(req.consent_id, 15)}
+                        className="min-h-[38px] rounded-xl bg-ink px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90"
+                      >
+                        موافقة (15 د)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRejectConsent(req.consent_id)}
+                        className="min-h-[38px] rounded-xl border border-danger/40 bg-surface px-3 py-1.5 text-xs font-bold text-danger hover:bg-red-50"
+                      >
+                        رفض
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+              {activeConsents.map((c) => (
+                <div key={c.consent_id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ok/30 bg-emerald-50/60 p-4 shadow-xs">
+                  <div>
+                    <div className="text-sm font-extrabold text-ink">مشاركة سارية مع {c.doctor_name}</div>
+                    <div className="text-xs text-muted">{c.specialty} · تنتهي في {new Date(c.expires_at).toLocaleTimeString("ar-EG")}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRevokeConsent(c.consent_id)}
+                    className="min-h-[38px] rounded-xl bg-danger px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90"
+                  >
+                    إلغاء المشاركة فوراً
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
           {/* Quick Add Collapsible Forms */}
           {addPanel === "med" && (
             <form onSubmit={handleAddMed} className="mb-6 space-y-3 rounded-2xl border border-line bg-surface p-5 shadow-xs">
@@ -554,6 +820,31 @@ export default function PatientPage() {
                   </div>
                 </article>
               )}
+              {/* 6. Access Audit Log Card */}
+              <article className="relative z-10 rounded-2xl border border-line bg-surface p-4 shadow-xs">
+                <div className="mb-3 flex items-center justify-between text-xs">
+                  <span className="font-bold text-ink">سجل الوصول والأمان (Access Log)</span>
+                  <span className="text-muted">{accessLogs.length} عملية</span>
+                </div>
+                {accessLogs.length === 0 ? (
+                  <p className="text-xs text-muted">لم يقم أي طبيب بفتح ملفك حتى الآن.</p>
+                ) : (
+                  <div className="divide-y divide-line rounded-xl border border-line bg-bg-soft/60">
+                    {accessLogs.slice(0, 10).map((log) => (
+                      <div key={log.id} className="flex items-center justify-between gap-3 px-3.5 py-2 text-xs">
+                        <div>
+                          <span className="font-bold text-ink">{log.doctor_name}</span>
+                          {log.specialty && <span className="mr-2 text-muted">({log.specialty})</span>}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-full bg-field px-2 py-0.5 font-mono text-[11px] font-bold text-ink">{log.action}</span>
+                          <span dir="ltr" className="text-[11px] text-muted">{new Date(log.at).toLocaleString("ar-EG")}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </article>
             </div>
 
             {/* Bottom Journey Marker (like "This is where their journey begins") */}

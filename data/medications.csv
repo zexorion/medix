@@ -1,0 +1,32 @@
+patient_username,drug_generic,name,drug_class,dosage,frequency,route,status,start_date,end_date,reaction_severity,notes
+patient1,clopidogrel,Clopidogrel (Plavix),Antiplatelet,75 mg,مرة يومياً,oral,current,2024-03-01,,,بعد تركيب الدعامة الدوائية
+patient1,aspirin,Aspirin (Aspocid),Antiplatelet,81 mg,مرة يومياً,oral,current,2024-03-01,,,وقاية قلبية
+patient1,bisoprolol,Bisoprolol (Concor),Beta-Blocker,5 mg,صباحاً,oral,current,2023-11-10,,,
+patient1,metformin,Metformin (Glucophage),Biguanide,850 mg,مرتين يومياً,oral,current,2023-06-01,,,ضبط السكري
+patient1,penicillin,Penicillin,Penicillin,-,-,oral,allergy,,,شديدة (ضيق تنفس وطفح جلدي),حساسية مؤكدة
+patient2,warfarin,Warfarin (Marevan),Anticoagulant,5 mg,مساءً,oral,current,2022-04-01,,,للصمام الميتري والرجفان الأذيني
+patient2,levothyroxine,Levothyroxine (Eltroxin),Thyroid Hormone,50 mcg,صباحاً على الريق,oral,current,2023-01-15,,,قصور الغدة الدرقية
+patient2,lisinopril,Lisinopril,ACE Inhibitor,-,-,oral,allergy,,,متوسطة (وذمة وعائية),حساسية مثبطات ACE
+patient3,furosemide,Furosemide (Lasix),Loop Diuretic,40 mg,صباحاً,oral,current,2024-01-01,,,مدر بول لفشل القلب
+patient3,digoxin,Digoxin (Lanoxin),Cardiac Glycoside,0.25 mg,مرة يومياً,oral,current,2024-02-10,,,دعم انقباض القلب
+patient3,sulfa,Sulfa (Sulfamethoxazole),Sulfonamide,-,-,oral,allergy,,,متوسطة,حساسية سلفا موثقة
+patient4,metformin,Metformin (Glucophage),Biguanide,850 mg,مرتين يومياً,oral,current,2024-05-01,,,ضبط السكري النوع الثاني
+patient4,rosuvastatin,Rosuvastatin (Crestor),Statin,20 mg,مساءً,oral,current,2025-02-01,,,للكوليسترول
+patient5,simvastatin,Simvastatin (Zocor),Statin,20 mg,مساءً,oral,current,2023-08-01,,,تخفيض الدهون
+patient5,atenolol,Atenolol,Beta-Blocker,50 mg,صباحاً,oral,current,2023-05-01,,,تنظيم ضربات القلب
+patient6,lisinopril,Lisinopril (Zestril),ACE Inhibitor,10 mg,صباحاً,oral,current,2024-09-01,,,ضغط الدم
+patient6,amlodipine,Amlodipine (Norvasc),Calcium Channel Blocker,5 mg,مساءً,oral,current,2024-09-01,,,ضغط الدم
+patient7,ticagrelor,Ticagrelor (Brilinta),Antiplatelet,90 mg,مرتين يومياً,oral,current,2024-02-01,,,ما بعد عملية القلب المفتوح
+patient7,atorvastatin,Atorvastatin (Lipitor),Statin,20 mg,مساءً,oral,current,2024-02-01,,,
+patient7,amoxicillin,Amoxicillin,Penicillin,-,-,oral,allergy,,,شديدة (طفح جلدي وتورم),حساسية من عائلة البنسلين
+patient8,methotrexate,Methotrexate,DMARD / Antimetabolite,15 mg,مرة أسبوعياً,oral,current,2024-06-01,,,التهاب المفاصل الروماتويدي
+patient8,omeprazole,Omeprazole (Losec),PPI,20 mg,قبل الإفطار,oral,current,2024-06-01,,,حماية المعدة
+patient9,tramadol,Tramadol,Opioid Analgesic,50 mg,عند اللزوم للألم الحاد,oral,current,2026-10-01,,,آلام الانزلاق الغضروفي
+patient9,paracetamol,Paracetamol (Panadol),Analgesic,500 mg,كل 8 ساعات عند اللزوم,oral,past,2026-06-01,2026-09-30,,تم استبداله
+patient10,clopidogrel,Clopidogrel (Plavix),Antiplatelet,75 mg,مرة يومياً,oral,current,2025-04-01,,,دعامة شريانية
+patient10,bisoprolol,Bisoprolol (Concor),Beta-Blocker,5 mg,صباحاً,oral,current,2025-04-01,,,
+patient11,amlodipine,Amlodipine (Norvasc),Calcium Channel Blocker,5 mg,صباحاً,oral,current,2024-11-01,,,ضغط الدم
+patient11,sulfa,Sulfamethoxazole (Bactrim),Sulfonamide,-,-,oral,allergy,,,شديدة (طفح جلدي وحكة),حساسية سلفا موثقة
+patient12,amlodipine,Amlodipine (Norvasc),Calcium Channel Blocker,5 mg,صباحاً,oral,current,2025-01-10,,,ضغط الدم الأولي
+patient13,levothyroxine,Levothyroxine (Eltroxin),Thyroid Hormone,50 mcg,صباحاً قبل الإفطار,oral,current,2024-07-01,,,قصور الغدة الدرقية
+patient15,paracetamol,Paracetamol (Panadol),Analgesic,500 mg,عند اللزوم,oral,current,2026-12-01,,,مسكن التواء الكاحل

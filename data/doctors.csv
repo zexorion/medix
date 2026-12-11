@@ -1,0 +1,4 @@
+username,password,full_name,email,phone,specialty,clinic_name,license_no,age,gender,blood_type
+dr.ahmed,doctor123,د. أحمد المنصور,dr.ahmed@medix.demo,01001000101,استشاري أمراض القلب والقسطرة,عيادة النيل للقلب,EG-CARD-1042,45,ذكر,O+
+dr.sara,doctor123,د. سارة الشريف,dr.sara@medix.demo,01001000102,استشاري الباطنة والسكري,عيادة الشفاء للباطنة,EG-INT-2088,39,أنثى,A+
+dr.khaled,doctor123,د. خالد حسام,dr.khaled@medix.demo,01001000103,أخصائي جراحة العظام والمفاصل,عيادة دار العظام,EG-ORTH-3115,42,ذكر,B+

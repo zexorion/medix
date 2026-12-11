@@ -5,12 +5,18 @@ export interface UserProfile {
   username: string;
   role: UserRole;
   full_name: string;
+  file_no?: string | null;
+  email?: string;
+  phone?: string;
   age: number;
   gender: string;
   blood_type: string;
   primary_diagnosis: string;
   chronic_conditions: string;
   specialty: string;
+  clinic_name?: string;
+  license_no?: string;
+  allergies_summary?: string;
 }
 
 export interface Medication {
@@ -71,6 +77,7 @@ export interface MedicalVisit {
   doctor_name: string;
   doctor_specialty: string;
   visit_date: string;
+  chief_complaint?: string;
   doctor_notes: string;
   patient_needs: string;
   approved_medications: string[];
@@ -118,6 +125,10 @@ export interface LabTrend {
 
 export interface PreVisitSummary {
   engine: string;
+  model?: string;
+  cached?: boolean;
+  summary_lines?: string[];
+  patient_explanation?: string;
   executive_summary: string;
   red_flags: string[];
   clinical_focus_points: string[];
@@ -138,11 +149,15 @@ export interface PreVisitSummary {
 
 export interface DrugSafetyItem {
   drug_name: string;
+  generic_name?: string;
   drug_class: string;
   status: "safe" | "caution" | "contraindicated";
+  severity?: "high" | "medium" | "low";
   badge: "🟢" | "🟡" | "🔴";
   reasons: string[];
   alternatives: string[];
+  sources?: string[];
+  management?: string;
 }
 
 export interface DrugSafetyResponse {

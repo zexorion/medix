@@ -1,0 +1,16 @@
+file_no,username,password,full_name,email,phone,age,gender,blood_type,primary_diagnosis,chronic_conditions,allergies_summary,scenario_tag
+P001,patient1,pass101,محمود عبد الرحمن فؤاد,patient1@medix.demo,01000000001,62,ذكر,A+,احتشاء عضلة القلب السابق + دعامات تاجية + قصور كلوي بسيط,ارتفاع ضغط الدم؛ السكري من النوع الثاني؛ قصور كلوي مزمن (المرحلة 3),Penicillin,high_interaction
+P002,patient2,pass102,فاطمة السيد حسن,patient2@medix.demo,01000000002,58,أنثى,O+,رجفان أذيني مزمن + صمام ميتري صناعي,ارتفاع ضغط الدم؛ قصور الغدة الدرقية,Lisinopril,high_interaction
+P003,patient3,pass103,خالد مصطفى علي,patient3@medix.demo,01000000003,67,ذكر,B+,فشل القلب الاحتقاني (EF 32%) + ارتفاع ضغط الشريان الرئوي,قصور كلوي خفيف؛ نقرس,Sulfa,medium_interaction
+P004,patient4,pass104,نادية إبراهيم كامل,patient4@medix.demo,01000000004,54,أنثى,AB+,السكري من النوع الثاني + ارتفاع دهون الدم,السكري من النوع الثاني؛ ارتفاع الكوليسترول,,no_interaction
+P005,patient5,pass105,طارق حسن الشناوي,patient5@medix.demo,01000000005,71,ذكر,O-,مرض الشريان التاجي المستقر + ارتفاع الدهون,ارتفاع ضغط الدم؛ فرط شحميات الدم,,high_interaction
+P006,patient6,pass106,منى عادل رزق,patient6@medix.demo,01000000006,49,أنثى,A-,ارتفاع ضغط الدم المقاوم + تضخم البطين الأيسر,ارتفاع ضغط الدم؛ سمنة متوسطة,,medium_interaction
+P007,patient7,pass107,سمير فؤاد نصار,patient7@medix.demo,01000000007,60,ذكر,B-,مرض الشريان التاجي ثلاثي الأوعية (ما بعد CABG),السكري من النوع الثاني؛ ارتفاع الكوليسترول,Penicillin; Amoxicillin,drug_allergy
+P008,patient8,pass108,عفاف محمد سليمان,patient8@medix.demo,01000000008,56,أنثى,A+,التهاب المفاصل الروماتويدي + خشونة الركبة,التهاب المفاصل الروماتويدي,,high_interaction
+P009,patient9,pass109,يوسف عبد الله غانم,patient9@medix.demo,01000000009,46,ذكر,O+,انزلاق غضروفي قطني + اضطراب قلق مزمن,آلام ظهر مزمنة؛ قلق,,high_interaction
+P010,patient10,pass110,سلوى أحمد بركات,patient10@medix.demo,01000000010,63,أنثى,B+,دعامة شريانية تاجية + ارتجاع مريئي,مرض الشريان التاجي؛ التهاب معدة مزمن,,medium_interaction
+P011,patient11,pass111,حسام الدين مصطفى,patient11@medix.demo,01000000011,52,ذكر,AB-,التهاب مسالك متكرر + ارتفاع ضغط الدم,ارتفاع ضغط الدم,Sulfamethoxazole; Sulfa,drug_allergy
+P012,patient12,pass112,هناء عبد العزيز,patient12@medix.demo,01000000012,50,أنثى,O+,ارتفاع ضغط الدم الأولي + خشونة مفاصل بسيطة,ارتفاع ضغط الدم,,no_interaction
+P013,patient13,pass113,رامي سعيد قنديل,patient13@medix.demo,01000000013,44,ذكر,A+,قصور الغدة الدرقية + آلام أسفل الظهر,قصور الغدة الدرقية,,no_interaction
+P014,patient14,pass114,ليلى محمود عاشور,patient14@medix.demo,01000000014,35,أنثى,O+,فحص مبدئي لألم حاد في الكتف,لا يوجد أمراض مزمنة مسجلة,,thin_record
+P015,patient15,pass115,كريم نبيل توفيق,patient15@medix.demo,01000000015,29,ذكر,B+,التواء كاحل بسيط — متابعة أولى,لا يوجد أمراض مزمنة مسجلة,,thin_record

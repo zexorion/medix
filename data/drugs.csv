@@ -1,0 +1,43 @@
+generic_name,name,drug_class,atc_code,form,strength
+allopurinol,Allopurinol (Zyloric),Xanthine Oxidase Inhibitor,M04AA01,tablet,300 mg
+amiodarone,Amiodarone (Cordarone),Class III Antiarrhythmic,C01BD01,tablet,200 mg
+amlodipine,Amlodipine (Norvasc),Calcium Channel Blocker,C08CA01,tablet,5 mg
+amoxicillin,Amoxicillin (Amoxil),Penicillin,J01CA04,capsule,500 mg
+aspirin,Aspirin (Aspocid),Antiplatelet,B01AC06,tablet,81 mg
+atenolol,Atenolol (Tenormin),Beta-Blocker,C07AB03,tablet,50 mg
+atorvastatin,Atorvastatin (Lipitor),Statin,C10AA05,tablet,20 mg
+azathioprine,Azathioprine (Imuran),Immunosuppressant,L04AX01,tablet,50 mg
+azithromycin,Azithromycin (Zithromax),Macrolide,J01FA10,tablet,500 mg
+bisoprolol,Bisoprolol (Concor),Beta-Blocker,C07AB07,tablet,5 mg
+ciprofloxacin,Ciprofloxacin (Ciprobay),Fluoroquinolone,J01MA02,tablet,500 mg
+clarithromycin,Clarithromycin (Klacid),Macrolide,J01FA09,tablet,500 mg
+clopidogrel,Clopidogrel (Plavix),Antiplatelet,B01AC04,tablet,75 mg
+diclofenac,Diclofenac (Cataflam),NSAID,M01AB05,tablet,50 mg
+digoxin,Digoxin (Lanoxin),Cardiac Glycoside,C01AA05,tablet,0.25 mg
+fluconazole,Fluconazole (Diflucan),Azole Antifungal,J02AC01,capsule,150 mg
+furosemide,Furosemide (Lasix),Loop Diuretic,C03CA01,tablet,40 mg
+glibenclamide,Glibenclamide (Daonil),Sulfonylurea,A10BB01,tablet,5 mg
+ibuprofen,Ibuprofen (Brufen),NSAID,M01AE01,tablet,400 mg
+insulin,Insulin Glargine (Lantus),Insulin,A10AE04,injection,100 IU/ml
+isosorbide_mononitrate,Isosorbide Mononitrate (Imdur),Nitrate,C01DA14,tablet,60 mg
+levothyroxine,Levothyroxine (Eltroxin),Thyroid Hormone,H03AA01,tablet,50 mcg
+lisinopril,Lisinopril (Zestril),ACE Inhibitor,C09AA03,tablet,10 mg
+losartan,Losartan (Cozaar),ARB,C09CA01,tablet,50 mg
+metformin,Metformin (Glucophage),Biguanide,A10BA02,tablet,850 mg
+methotrexate,Methotrexate,DMARD / Antimetabolite,L01BA01,tablet,2.5 mg
+metoprolol,Metoprolol (Betaloc),Beta-Blocker,C07AB02,tablet,50 mg
+metronidazole,Metronidazole (Flagyl),Nitroimidazole,J01XD01,tablet,500 mg
+omeprazole,Omeprazole (Losec),PPI,A02BC01,capsule,20 mg
+ondansetron,Ondansetron (Zofran),5-HT3 Antagonist,A04AA01,tablet,4 mg
+paracetamol,Paracetamol (Panadol),Analgesic,N02BE01,tablet,500 mg
+prednisolone,Prednisolone,Corticosteroid,H02AB06,tablet,5 mg
+rosuvastatin,Rosuvastatin (Crestor),Statin,C10AA07,tablet,20 mg
+sertraline,Sertraline (Lustral),SSRI,N06AB06,tablet,50 mg
+sildenafil,Sildenafil (Viagra),PDE5 Inhibitor,G04BE03,tablet,50 mg
+simvastatin,Simvastatin (Zocor),Statin,C10AA01,tablet,20 mg
+spironolactone,Spironolactone (Aldactone),Potassium-Sparing Diuretic,C03DA01,tablet,25 mg
+ticagrelor,Ticagrelor (Brilinta),Antiplatelet,B01AC24,tablet,90 mg
+tramadol,Tramadol,Opioid Analgesic,N02AX02,capsule,50 mg
+valsartan,Valsartan (Diovan),ARB,C09CA03,tablet,160 mg
+verapamil,Verapamil (Isoptin),Non-DHP CCB,C08DA01,tablet,80 mg
+warfarin,Warfarin (Marevan),Anticoagulant,B01AA03,tablet,5 mg

@@ -3,8 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ChartIcon,
-  DangerIcon,
   DocumentIcon,
   ScanIcon,
   SearchIcon,
@@ -15,6 +13,11 @@ import {
   VoiceIcon,
 } from "@/components/icons";
 import { MedixNav } from "@/components/MedixNav";
+import { ConsentStatusBadge } from "@/components/SeverityBadge";
+import { Toast } from "@/components/Toast";
+import { ConsentRequestModal } from "@/components/doctor/ConsentRequestModal";
+import { PatientFileTabs } from "@/components/doctor/PatientFileTabs";
+import { PrescriptionForm } from "@/components/doctor/PrescriptionForm";
 import type {
   CarePlanExtraction,
   DrugSafetyResponse,
@@ -39,6 +42,7 @@ export default function DoctorPage() {
   const [qrToken, setQrToken] = useState("");
   const [qrError, setQrError] = useState("");
 
+  const [consentTarget, setConsentTarget] = useState<PatientListItem | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<PatientFullRecord | null>(null);
   const [summary, setSummary] = useState<PreVisitSummary | null>(null);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -52,10 +56,10 @@ export default function DoctorPage() {
   const [recording, setRecording] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
   const [consentError, setConsentError] = useState("");
+  const [lastBlockedPatientId, setLastBlockedPatientId] = useState<string | null>(null);
   const [shareToken, setShareToken] = useState<string | null>(null);
   const [consentExpiresAt, setConsentExpiresAt] = useState<string | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
-  const [overrideReason, setOverrideReason] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -80,7 +84,9 @@ export default function DoctorPage() {
         if (!cancelled) setPatients(d.patients || []);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   useEffect(() => {
@@ -92,10 +98,7 @@ export default function DoctorPage() {
       const diff = Math.max(0, Math.floor((new Date(consentExpiresAt).getTime() - Date.now()) / 1000));
       setRemainingSeconds(diff);
       if (diff <= 0) {
-        setSelectedRecord(null);
-        setShareToken(null);
-        setConsentExpiresAt(null);
-        setConsentError("انتهت مدة المشاركة، اطلب موافقة جديدة من المريض.");
+        handleConsentExpired(selectedRecord.patient.id, "انتهت مدة المشاركة، اطلب موافقة جديدة من المريض.");
       }
     };
     updateTimer();
@@ -103,45 +106,59 @@ export default function DoctorPage() {
     return () => clearInterval(id);
   }, [consentExpiresAt, selectedRecord]);
 
+  function handleUnauthorized() {
+    localStorage.removeItem("medix_user");
+    router.push("/");
+  }
+
+  function handleConsentExpired(pid?: string, msg = "انتهت مدة المشاركة أو تم إلغاؤها من المريض.") {
+    setSelectedRecord(null);
+    setShareToken(null);
+    setConsentExpiresAt(null);
+    setLastBlockedPatientId(pid || null);
+    setConsentError(msg);
+  }
+
   async function refreshPatients() {
     const patResp = await fetch("/api/patients");
+    if (patResp.status === 401) {
+      handleUnauthorized();
+      return;
+    }
     if (patResp.ok) {
       const d = await patResp.json();
       setPatients(d.patients || []);
     }
   }
 
-  async function requestConsent(pid: string) {
-    setConsentError("");
-    setSavedMsg("");
-    const r = await fetch("/api/consent/request", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ patient_id: pid, purpose: "مراجعة الملف الطبي وكتابة روشتة", ttl_minutes: 15 }),
-    });
-    const d = await r.json();
-    if (!r.ok) {
-      setConsentError(d.message || d.error || "تعذر إرسال طلب الموافقة");
-      return;
-    }
-    setSavedMsg("تم إرسال طلب الموافقة للمريض بنجاح. في انتظار موافقته.");
-    refreshPatients();
-  }
-
   async function startConsultation(pid: string, tokenOverride?: string, expiresOverride?: string) {
     setSavedMsg("");
     setConsentError("");
+    setLastBlockedPatientId(null);
     const activeToken = tokenOverride ?? shareToken;
     const headers: Record<string, string> = {};
     if (activeToken) headers["X-Share-Token"] = activeToken;
 
     const recResp = await fetch(`/api/patients/${pid}/record`, { headers });
-    if (!recResp.ok) {
+    if (recResp.status === 401) {
+      handleUnauthorized();
+      return;
+    }
+    if (recResp.status === 403) {
       const errData = await recResp.json().catch(() => ({}));
-      setConsentError(errData.message || "محتاج موافقة المريض أولاً أو انتهت مدة المشاركة.");
+      handleConsentExpired(pid, errData.message || "محتاج موافقة المريض أولاً أو انتهت مدة المشاركة.");
+      return;
+    }
+    if (recResp.status === 404) {
+      setConsentError("ملف المريض غير موجود.");
       setSelectedRecord(null);
       return;
     }
+    if (!recResp.ok) {
+      setConsentError("تعذر تحميل ملف المريض.");
+      return;
+    }
+
     const rec = (await recResp.json()) as PatientFullRecord & {
       consent?: { expires_at?: string };
     };
@@ -161,7 +178,6 @@ export default function DoctorPage() {
     setPatientNeeds("");
     setProposedMeds("");
     setMedCheck(null);
-    setOverrideReason("");
     setApprovedMeds(rec.current_medications.map((m) => m.name).join("، "));
     setTranscript("");
     setPlan(null);
@@ -172,6 +188,10 @@ export default function DoctorPage() {
     setQrError("");
     setConsentError("");
     const trimmed = qrToken.trim();
+    if (!trimmed) {
+      setQrError("يرجى إدخال كود المشاركة أو رمز QR");
+      return;
+    }
     const isSixDigitOrUri = /^\d{6}$/.test(trimmed) || trimmed.toLowerCase().startsWith("medix://share/");
     const endpoint = isSixDigitOrUri ? "/api/consent/redeem" : "/api/qr/verify";
     const r = await fetch(endpoint, {
@@ -179,7 +199,11 @@ export default function DoctorPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(isSixDigitOrUri ? { code: trimmed } : { token: trimmed }),
     });
-    const d = await r.json();
+    if (r.status === 401) {
+      handleUnauthorized();
+      return;
+    }
+    const d = await r.json().catch(() => ({}));
     if (!r.ok) {
       setQrError(d.message || d.error || "رمز غير صالح أو منتهي الصلاحية");
       return;
@@ -199,9 +223,12 @@ export default function DoctorPage() {
       headers,
       body: JSON.stringify({ patient_id: selectedRecord.patient.id, proposed_meds: medsText }),
     });
+    if (r.status === 401) {
+      handleUnauthorized();
+      return;
+    }
     if (r.status === 403) {
-      setSelectedRecord(null);
-      setConsentError("انتهت مدة المشاركة أو تم إلغاؤها من المريض.");
+      handleConsentExpired(selectedRecord.patient.id);
       return;
     }
     setMedCheck(await r.json());
@@ -233,7 +260,6 @@ export default function DoctorPage() {
         doctor_notes: doctorNotes,
         patient_needs: patientNeeds,
         approved_medications: approvedMeds,
-        override_reason: overrideReason || undefined,
         raw_transcript: transcript,
         diet_instructions: plan?.diet_instructions || "",
         exercise_instructions: plan?.exercise_instructions || "",
@@ -242,9 +268,12 @@ export default function DoctorPage() {
         ai_patient_summary: plan?.ai_patient_summary || "",
       }),
     });
+    if (r.status === 401) {
+      handleUnauthorized();
+      return;
+    }
     if (r.status === 403) {
-      setSelectedRecord(null);
-      setConsentError("انتهت مدة المشاركة أو تم إلغاؤها من المريض.");
+      handleConsentExpired(selectedRecord.patient.id);
       return;
     }
     if (r.ok) {
@@ -255,15 +284,29 @@ export default function DoctorPage() {
 
   if (!doctor) return null;
 
-  const filtered = patients.filter(
-    (p) => !query.trim() || p.full_name.toLowerCase().includes(query.toLowerCase()) || p.primary_diagnosis.toLowerCase().includes(query.toLowerCase())
-  );
+  const filtered = patients.filter((p) => {
+    if (!query.trim()) return true;
+    const q = query.toLowerCase();
+    return (
+      p.full_name.toLowerCase().includes(q) ||
+      p.primary_diagnosis.toLowerCase().includes(q) ||
+      (p.file_no || "").toLowerCase().includes(q)
+    );
+  });
+
+  const blockedPatient = lastBlockedPatientId
+    ? patients.find((p) => p.id === lastBlockedPatientId) || null
+    : null;
 
   return (
     <MedixNav
-      portalLabel={selectedRecord ? `العيادة / كشف: ${selectedRecord.patient.full_name}` : "العيادة / دليل المرضى"}
+      portalLabel={
+        selectedRecord
+          ? `العيادة / كشف: ${selectedRecord.patient.full_name}`
+          : `${doctor.clinic_name || "العيادة"} / دليل المرضى`
+      }
       userName={doctor.full_name}
-      userSubtitle={selectedRecord ? "أثناء الكشف السريري" : "طبيب معالج"}
+      userSubtitle={doctor.specialty ? `${doctor.specialty} — ${doctor.clinic_name || "عيادة"}` : "طبيب معالج"}
       onLogout={async () => {
         await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
         localStorage.removeItem("medix_user");
@@ -288,9 +331,9 @@ export default function DoctorPage() {
               {
                 title: "خطوات الكشف",
                 items: [
-                  { id: "s1", label: "1. الملخص الذكي", icon: <SparkIcon className="h-4 w-4" />, active: step === 1, onClick: () => setStep(1) },
+                  { id: "s1", label: "1. ملف المريض والملخص", icon: <SparkIcon className="h-4 w-4" />, active: step === 1, onClick: () => setStep(1) },
                   { id: "s2", label: "2. ملاحظات الكشف", icon: <DocumentIcon size="small" />, active: step === 2, onClick: () => setStep(2) },
-                  { id: "s3", label: "3. فحص الأدوية", icon: <ShieldDoneIcon size="small" />, active: step === 3, onClick: () => setStep(3) },
+                  { id: "s3", label: "3. الروشتة والتعارض", icon: <ShieldDoneIcon size="small" />, active: step === 3, onClick: () => setStep(3) },
                   { id: "s4", label: "4. الريكورد والحفظ", icon: <VoiceIcon size="small" />, active: step === 4, onClick: () => setStep(4) },
                 ],
               },
@@ -301,9 +344,9 @@ export default function DoctorPage() {
         selectedRecord
           ? [
               { id: "m-dir", label: "المرضى", icon: <UsersIcon size="small" />, onClick: () => setSelectedRecord(null) },
-              { id: "m-s1", label: "الملخص", icon: <SparkIcon className="h-4 w-4" />, active: step === 1, onClick: () => setStep(1) },
+              { id: "m-s1", label: "الملف", icon: <SparkIcon className="h-4 w-4" />, active: step === 1, onClick: () => setStep(1) },
               { id: "m-s2", label: "الملاحظات", icon: <DocumentIcon size="small" />, active: step === 2, onClick: () => setStep(2) },
-              { id: "m-s3", label: "الأدوية", icon: <ShieldDoneIcon size="small" />, active: step === 3, onClick: () => setStep(3) },
+              { id: "m-s3", label: "الروشتة", icon: <ShieldDoneIcon size="small" />, active: step === 3, onClick: () => setStep(3) },
               { id: "m-s4", label: "الحفظ", icon: <VoiceIcon size="small" />, active: step === 4, onClick: () => setStep(4) },
             ]
           : [
@@ -312,53 +355,48 @@ export default function DoctorPage() {
       }
       searchRecords={patients.map((p) => ({
         id: `sr-pat-${p.id}`,
-        title: p.full_name,
+        title: p.file_no ? `${p.full_name} (${p.file_no})` : p.full_name,
         subtitle: p.primary_diagnosis,
         category: `${p.age} سنة`,
         onSelect: () => startConsultation(p.id),
       }))}
     >
-
       <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">
-        {savedMsg && (
-          <div role="status" aria-live="polite" className="flex items-center gap-2 rounded-2xl border border-ok/30 bg-emerald-50 p-4 text-sm font-bold text-ok">
-            <TickSquareIcon className="text-ok" />
-            {savedMsg}
-          </div>
-        )}
-        {consentError && (
-          <div role="alert" aria-live="polite" className="flex items-center gap-2 rounded-2xl border border-danger/30 bg-red-50 p-4 text-sm font-bold text-danger">
-            <DangerIcon className="shrink-0 text-danger" />
-            {consentError}
-          </div>
-        )}
+        <Toast variant="success" message={savedMsg} onClose={() => setSavedMsg("")} />
+        <Toast
+          variant="error"
+          message={consentError}
+          actionLabel={blockedPatient ? "طلب موافقة جديدة" : undefined}
+          onAction={blockedPatient ? () => setConsentTarget(blockedPatient) : undefined}
+          onClose={() => setConsentError("")}
+        />
 
         {!selectedRecord ? (
           <>
             <div className="grid gap-4 md:grid-cols-2">
               <div className="rounded-2xl border border-line bg-surface p-5 shadow-xs">
                 <label htmlFor="doc-search" className="mb-2 flex items-center gap-2 font-bold text-ink">
-                  <SearchIcon className="text-signal-strong" /> دليل مرضى القلب
+                  <SearchIcon className="text-signal-strong" /> البحث عن مريض (بالاسم أو رقم الملف)
                 </label>
                 <input
                   id="doc-search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="ابحث بالاسم أو التشخيص..."
+                  placeholder="ابحث بالاسم أو رقم الملف (مثال: P001) أو التشخيص..."
                   className="min-h-[44px] w-full rounded-xl border border-line-strong bg-bg-soft px-3.5 py-2 text-sm"
                 />
               </div>
 
               <form onSubmit={handleQrVerify} className="rounded-2xl border border-line bg-surface p-5 shadow-xs">
                 <label htmlFor="qr-token-input" className="mb-2 flex items-center gap-2 font-bold text-ink">
-                  <ScanIcon className="text-signal-strong" /> فتح سجل المريض عبر رمز QR المؤقت
+                  <ScanIcon className="text-signal-strong" /> إدخال كود المشاركة (6 أرقام) أو QR
                 </label>
                 <div className="flex gap-2">
                   <input
                     id="qr-token-input"
                     value={qrToken}
                     onChange={(e) => setQrToken(e.target.value)}
-                    placeholder="أدخل رمز MEDIX-..."
+                    placeholder="أدخل كود 6 أرقام أو medix://share/..."
                     className="min-h-[44px] flex-1 rounded-xl border border-line-strong bg-bg-soft px-3.5 py-2 text-sm"
                   />
                   <button type="submit" className="min-h-[44px] rounded-xl bg-ink px-5 py-2 text-sm font-bold text-white hover:bg-body">
@@ -373,9 +411,16 @@ export default function DoctorPage() {
               {filtered.map((p) => (
                 <article key={p.id} className="flex flex-col justify-between rounded-2xl border border-line bg-surface p-5 shadow-xs transition-colors hover:border-signal-strong">
                   <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <strong className="text-ink">{p.full_name}</strong>
-                      <span className="rounded-full bg-signal-tint px-2.5 py-0.5 text-xs font-bold text-ink">{p.age} سنة | {p.blood_type}</span>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <strong className="block text-ink">{p.full_name}</strong>
+                        {p.file_no && (
+                          <span className="font-mono text-[11px] font-bold text-muted">ملف: {p.file_no}</span>
+                        )}
+                      </div>
+                      <span className="shrink-0 rounded-full bg-signal-tint px-2.5 py-0.5 text-xs font-bold text-ink">
+                        {p.age} سنة | {p.blood_type}
+                      </span>
                     </div>
                     <p className="mt-2 text-xs leading-relaxed text-body">{p.primary_diagnosis}</p>
                     <div className="my-3 flex flex-wrap gap-1.5 text-xs font-bold">
@@ -387,26 +432,14 @@ export default function DoctorPage() {
                   <div className="mt-2 flex flex-col gap-2">
                     <div className="flex items-center justify-between text-xs font-bold">
                       <span className="text-muted">حالة الموافقة:</span>
-                      <span className={`rounded-full px-2 py-0.5 ${
-                        p.consent_status === "active"
-                          ? "bg-emerald-100 text-ok"
-                          : p.consent_status === "pending"
-                          ? "bg-amber-100 text-orange"
-                          : "bg-field text-muted"
-                      }`}>
-                        {p.consent_status === "active"
-                          ? "موافقة سارية"
-                          : p.consent_status === "pending"
-                          ? "في انتظار المريض"
-                          : "بدون موافقة"}
-                      </span>
+                      <ConsentStatusBadge status={p.consent_status} />
                     </div>
                     {p.consent_status === "active" ? (
                       <button onClick={() => startConsultation(p.id)} className="min-h-[44px] w-full rounded-xl bg-ink py-2 text-sm font-bold text-white hover:bg-body">
                         فتح الملف الطبي
                       </button>
                     ) : (
-                      <button onClick={() => requestConsent(p.id)} className="min-h-[44px] w-full rounded-xl border border-ink bg-surface py-2 text-sm font-bold text-ink hover:bg-field">
+                      <button onClick={() => setConsentTarget(p)} className="min-h-[44px] w-full rounded-xl border border-ink bg-surface py-2 text-sm font-bold text-ink hover:bg-field">
                         طلب موافقة المريض
                       </button>
                     )}
@@ -417,19 +450,52 @@ export default function DoctorPage() {
           </>
         ) : (
           <div className="space-y-4">
+            {/* Patient File Header + Live Countdown */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-5 shadow-xs">
               <div>
-                <h2 className="text-lg font-extrabold text-ink">الكشف السريري: {selectedRecord.patient.full_name}</h2>
-                <p className="text-xs text-muted">{selectedRecord.patient.primary_diagnosis}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-extrabold text-ink">{selectedRecord.patient.full_name}</h2>
+                  {selectedRecord.patient.file_no && (
+                    <span className="rounded-full bg-field px-2.5 py-0.5 font-mono text-xs font-bold text-ink">
+                      {selectedRecord.patient.file_no}
+                    </span>
+                  )}
+                  <span className="rounded-full bg-signal-tint px-2.5 py-0.5 text-xs font-bold text-signal-ink">
+                    {selectedRecord.patient.age} سنة | {selectedRecord.patient.blood_type}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-muted">{selectedRecord.patient.primary_diagnosis}</p>
+                {selectedRecord.allergies.length > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-bold text-danger">
+                    <span>حساسية مسجلة:</span>
+                    {selectedRecord.allergies.map((a) => (
+                      <span key={a.id} className="rounded-full bg-red-100 px-2.5 py-0.5">
+                        {a.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 {remainingSeconds !== null && (
-                  <span dir="ltr" className="rounded-xl bg-signal-tint px-3 py-1.5 font-mono text-xs font-extrabold text-signal-ink">
+                  <span
+                    dir="ltr"
+                    title="الوقت المتبقي للمشاركة"
+                    className={`rounded-xl px-3 py-1.5 font-mono text-xs font-extrabold ${
+                      remainingSeconds <= 60 ? "bg-red-100 text-danger" : "bg-signal-tint text-signal-ink"
+                    }`}
+                  >
                     {String(Math.floor(remainingSeconds / 60)).padStart(2, "0")}:
                     {String(remainingSeconds % 60).padStart(2, "0")}
                   </span>
                 )}
-                <button onClick={() => { setSelectedRecord(null); setConsentExpiresAt(null); }} className="min-h-[40px] rounded-xl border border-line px-3.5 py-1.5 text-sm font-bold hover:bg-field">
+                <button
+                  onClick={() => {
+                    setSelectedRecord(null);
+                    setConsentExpiresAt(null);
+                  }}
+                  className="min-h-[40px] rounded-xl border border-line px-3.5 py-1.5 text-sm font-bold hover:bg-field"
+                >
                   العودة للدليل
                 </button>
               </div>
@@ -437,9 +503,9 @@ export default function DoctorPage() {
 
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4" role="tablist" aria-label="خطوات الكشف">
               {([
-                [1, "1. تهيئة الإيجنت والملخص"],
+                [1, "1. ملف المريض والملخص"],
                 [2, "2. ملاحظات الكشف"],
-                [3, "3. فحص الأدوية قبل الروشتة"],
+                [3, "3. إضافة روشتة والتعارض"],
                 [4, "4. الريكورد الصوتي والحفظ"],
               ] as const).map(([num, label]) => (
                 <button
@@ -456,52 +522,14 @@ export default function DoctorPage() {
               ))}
             </div>
 
-            {step === 1 && summary && (
-              <div className="space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-xs">
-                <div className="rounded-xl bg-signal-tint/60 p-3.5 text-sm font-semibold text-ink">{summary.executive_summary}</div>
-                {summary.summary_lines && summary.summary_lines.length > 0 && (
-                  <div className="rounded-xl border border-line bg-bg-soft p-3.5">
-                    <div className="mb-2 flex items-center justify-between text-xs font-bold text-ink">
-                      <span>ملخص الـ 5 سطور السريري</span>
-                      <span className="font-mono text-[11px] text-muted">
-                        {summary.cached ? "cached" : summary.model || summary.engine}
-                      </span>
-                    </div>
-                    <ol className="list-decimal space-y-1 pr-5 text-xs font-medium text-body">
-                      {summary.summary_lines.map((line, idx) => (
-                        <li key={idx}>{line}</li>
-                      ))}
-                    </ol>
-                  </div>
-                )}
-                {summary.iv_summary.fluid_overload_alert && (
-                  <div role="alert" className="flex items-center gap-2 rounded-xl border border-danger/30 bg-red-50 p-3.5 text-sm font-bold text-danger">
-                    <DangerIcon className="shrink-0 text-danger" />
-                    Fluid Overload Alert: إجمالي المحاليل الوريدية {summary.iv_summary.total_iv_fluids_ml} ml (تجاوز 2000 ml).
-                  </div>
-                )}
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div>
-                    <h4 className="mb-2 font-bold text-danger">التنبيهات الحمراء (Red Flags)</h4>
-                    <div className="space-y-2">
-                      {summary.red_flags.map((f, i) => (
-                        <div key={i} className="flex items-start gap-2 rounded-xl bg-red-50 p-2.5 text-xs font-semibold text-danger">
-                          <DangerIcon className="mt-0.5 shrink-0" />
-                          <span>{f}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <h4 className="mb-2 font-bold text-ink">نقاط التركيز المقترحة</h4>
-                    <ul className="list-disc space-y-1.5 pr-5 text-sm text-body">
-                      {summary.clinical_focus_points.map((pt, i) => <li key={i}>{pt}</li>)}
-                    </ul>
-                  </div>
+            {step === 1 && (
+              <div className="space-y-4">
+                <PatientFileTabs record={selectedRecord} summary={summary} />
+                <div className="flex justify-end">
+                  <button onClick={() => setStep(2)} className="min-h-[44px] rounded-xl bg-ink px-5 py-2 text-sm font-bold text-white hover:bg-body">
+                    التالي: ملاحظات الكشف
+                  </button>
                 </div>
-                <button onClick={() => setStep(2)} className="min-h-[44px] rounded-xl bg-ink px-5 py-2 text-sm font-bold text-white hover:bg-body">
-                  التالي: ملاحظات الكشف
-                </button>
               </div>
             )}
 
@@ -516,52 +544,62 @@ export default function DoctorPage() {
                   <textarea id="pat-needs" value={patientNeeds} onChange={(e) => setPatientNeeds(e.target.value)} rows={2} placeholder="الشكوى الحالية أو المسكن المطلوب..." className="w-full rounded-xl border border-line-strong bg-bg-soft p-3 text-sm" />
                 </div>
                 <button onClick={() => setStep(3)} className="min-h-[44px] rounded-xl bg-ink px-5 py-2 text-sm font-bold text-white hover:bg-body">
-                  التالي: فحص الأدوية
+                  التالي: إضافة روشتة وفحص التعارض
                 </button>
               </div>
             )}
 
             {step === 3 && (
-              <div className="space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-xs">
-                <h3 className="flex items-center gap-2 font-bold text-ink">
-                  <ShieldDoneIcon className="text-signal-strong" /> فحص أمان الأدوية قبل الروشتة (3 طبقات)
-                </h3>
-                <div>
-                  <label htmlFor="proposed-meds" className="mb-1 block text-xs font-bold text-body">الأدوية المقترحة</label>
-                  <textarea id="proposed-meds" value={proposedMeds} onChange={(e) => setProposedMeds(e.target.value)} rows={2} placeholder="مثال: Augmentin, Ibuprofen, Paracetamol" className="w-full rounded-xl border border-line-strong bg-bg-soft p-3 text-sm" />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button onClick={() => runSafetyCheck()} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-sm font-bold text-white hover:bg-body">
-                    <ShieldDoneIcon /> فحص الأمان الآن
-                  </button>
-                  <button onClick={() => { const t = "Augmentin, Ibuprofen, Paracetamol"; setProposedMeds(t); runSafetyCheck(t); }} className="min-h-[44px] rounded-xl border border-line bg-field px-4 py-2 text-sm font-bold text-ink hover:bg-signal-tint">
-                    اختبار سريع للتعارض
-                  </button>
-                </div>
-                {medCheck && (
-                  <div className="space-y-2" aria-live="polite">
-                    {medCheck.results.map((r, i) => (
-                      <div key={i} className={`rounded-xl border p-3.5 text-sm ${
-                        r.status === "contraindicated" ? "border-danger/30 bg-red-50 text-danger" : r.status === "caution" ? "border-orange/30 bg-amber-50 text-orange" : "border-ok/30 bg-emerald-50 text-ok"
-                      }`}>
-                        <div className="font-bold">{r.badge} {r.drug_name} ({r.drug_class}) — {r.severity ? r.severity.toUpperCase() : r.status}</div>
-                        <ul className="mt-1 list-disc pr-5 text-xs">{r.reasons.map((rs, j) => <li key={j}>{rs}</li>)}</ul>
-                        {r.management && <div className="mt-1 text-xs font-semibold">التوصية: {r.management}</div>}
-                        {r.sources && r.sources.length > 0 && (
-                          <div className="mt-1 text-[11px] font-bold opacity-80">المصدر المرجعي: {r.sources.join(" | ")}</div>
-                        )}
-                        {r.alternatives.length > 0 && <div className="mt-1 text-xs font-bold">البدائل المقترحة: {r.alternatives.join("، ")}</div>}
-                      </div>
-                    ))}
+              <div className="space-y-4">
+                <PrescriptionForm
+                  patientId={selectedRecord.patient.id}
+                  shareToken={shareToken}
+                  onConsentExpired={() => handleConsentExpired(selectedRecord.patient.id)}
+                  onSaved={(msg) => setSavedMsg(msg)}
+                />
+
+                <div className="space-y-3 rounded-2xl border border-line bg-surface p-5 shadow-xs">
+                  <h3 className="text-sm font-bold text-ink">فحص سريع لعدة أدوية معاً (قبل الاعتماد النهائي للزيارة)</h3>
+                  <textarea
+                    id="proposed-meds"
+                    value={proposedMeds}
+                    onChange={(e) => setProposedMeds(e.target.value)}
+                    rows={2}
+                    placeholder="مثال: Augmentin, Ibuprofen, Paracetamol"
+                    className="w-full rounded-xl border border-line-strong bg-bg-soft p-3 text-sm"
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <button onClick={() => runSafetyCheck()} className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-xs font-bold text-white hover:bg-body">
+                      <ShieldDoneIcon /> فحص القائمة الآن
+                    </button>
+                    <button onClick={() => { const t = "Augmentin, Ibuprofen, Paracetamol"; setProposedMeds(t); runSafetyCheck(t); }} className="min-h-[42px] rounded-xl border border-line bg-field px-4 py-2 text-xs font-bold text-ink hover:bg-signal-tint">
+                      اختبار سريع للتعارض
+                    </button>
                   </div>
-                )}
-                <div>
-                  <label htmlFor="approved-meds" className="mb-1 block text-xs font-bold text-ink">الأدوية المعتمدة النهائية</label>
-                  <input id="approved-meds" value={approvedMeds} onChange={(e) => setApprovedMeds(e.target.value)} className="min-h-[44px] w-full rounded-xl border border-line-strong bg-bg-soft p-3 text-sm" />
+                  {medCheck && (
+                    <div className="space-y-2" aria-live="polite">
+                      {medCheck.results.map((r, i) => (
+                        <div key={i} className={`rounded-xl border p-3.5 text-sm ${
+                          r.status === "contraindicated" ? "border-danger/30 bg-red-50 text-danger" : r.status === "caution" ? "border-orange/30 bg-amber-50 text-orange" : "border-ok/30 bg-emerald-50 text-ok"
+                        }`}>
+                          <div className="font-bold">{r.badge} {r.drug_name} ({r.drug_class}) — {r.severity ? r.severity.toUpperCase() : r.status}</div>
+                          <ul className="mt-1 list-disc pr-5 text-xs">{r.reasons.map((rs, j) => <li key={j}>{rs}</li>)}</ul>
+                          {r.management && <div className="mt-1 text-xs font-semibold">التوصية: {r.management}</div>}
+                          {r.sources && r.sources.length > 0 && (
+                            <div className="mt-1 text-[11px] font-bold opacity-80">المصدر المرجعي: {r.sources.join(" | ")}</div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div>
+                    <label htmlFor="approved-meds" className="mb-1 block text-xs font-bold text-ink">الأدوية المعتمدة النهائية</label>
+                    <input id="approved-meds" value={approvedMeds} onChange={(e) => setApprovedMeds(e.target.value)} className="min-h-[42px] w-full rounded-xl border border-line-strong bg-bg-soft p-3 text-sm" />
+                  </div>
+                  <button onClick={() => setStep(4)} className="min-h-[44px] rounded-xl bg-ink px-5 py-2 text-sm font-bold text-white hover:bg-body">
+                    التالي: الريكورد الصوتي والحفظ
+                  </button>
                 </div>
-                <button onClick={() => setStep(4)} className="min-h-[44px] rounded-xl bg-ink px-5 py-2 text-sm font-bold text-white hover:bg-body">
-                  التالي: الريكورد الصوتي
-                </button>
               </div>
             )}
 
@@ -620,6 +658,18 @@ export default function DoctorPage() {
           </div>
         )}
       </main>
+
+      <ConsentRequestModal
+        patient={consentTarget}
+        onClose={() => setConsentTarget(null)}
+        onAlreadyActive={(pid) => {
+          setConsentTarget(null);
+          startConsultation(pid);
+        }}
+        onRequested={() => {
+          refreshPatients();
+        }}
+      />
     </MedixNav>
   );
 }

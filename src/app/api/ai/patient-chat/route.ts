@@ -37,6 +37,21 @@ export async function POST(req: Request) {
       status: l.status,
       date: l.test_date,
     })),
+    last_visits: record.visits.slice(0, 5).map((v) => ({
+      date: v.visit_date,
+      doctor: v.doctor_name,
+      specialty: v.doctor_specialty,
+      complaint: v.chief_complaint || v.patient_needs,
+      notes: v.doctor_notes,
+      follow_up: v.follow_up_plan,
+    })),
+    hospitalizations: record.hospitalizations.slice(0, 5).map((h) => ({
+      admission_date: h.admission_date,
+      discharge_date: h.discharge_date,
+      hospital: h.hospital_name,
+      reason: h.crisis_reason,
+      total_iv_ml: h.total_iv_ml,
+    })),
   };
 
   const llm = await callLlmJson<{ answer?: string }>(

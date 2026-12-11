@@ -420,7 +420,7 @@ export default function PatientPage() {
             </div>
 
             {/* Patient-Scoped Clinical Copilot (Modern Compact AI Chat) */}
-            <div className="flex h-[250px] flex-col overflow-hidden rounded-2xl border border-line/60 bg-surface">
+            <div className="flex h-[380px] flex-col overflow-hidden rounded-2xl border border-line/60 bg-surface">
               {/* Minimal Header */}
               <div className="flex items-center justify-between border-b border-line/40 px-4 py-2.5">
                 <div className="flex items-center gap-2">

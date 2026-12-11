@@ -247,16 +247,18 @@ export async function generateAiSummaryWithCache(
   const llmRes = await callLlmJson<{
     summary_lines?: unknown;
     patient_explanation?: unknown;
-  }>(SUMMARY_SYSTEM_PROMPT, compactInput, { temperature: 0.1, maxTokens: 500 });
+  }>(SUMMARY_SYSTEM_PROMPT, compactInput, { temperature: 0.1, maxTokens: 1200 });
 
   if (
     llmRes &&
     Array.isArray(llmRes.data?.summary_lines) &&
-    llmRes.data.summary_lines.length === 5 &&
+    llmRes.data.summary_lines.length >= 3 &&
     typeof llmRes.data?.patient_explanation === "string" &&
     llmRes.data.patient_explanation.trim().length > 0
   ) {
-    const summaryLines = llmRes.data.summary_lines.map((s) => String(s).trim());
+    const rawLines = llmRes.data.summary_lines.map((s) => String(s).trim()).filter(Boolean);
+    while (rawLines.length < 5) rawLines.push("لا توجد بيانات إضافية مسجلة.");
+    const summaryLines = rawLines.slice(0, 5);
     let explanation = llmRes.data.patient_explanation.trim();
     if (!explanation.includes(EXPLANATION_SUFFIX)) {
       explanation = `${explanation} ${EXPLANATION_SUFFIX}`;

@@ -24,7 +24,7 @@ export async function callLlmJson<T>(
   const geminiKey = process.env.GEMINI_API_KEY;
   if (geminiKey) {
     try {
-      const model = "gemini-2.5-flash";
+      const model = "gemini-3.5-flash-lite";
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`,
         {
@@ -46,7 +46,12 @@ export async function callLlmJson<T>(
         const json = await res.json();
         const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
         if (typeof rawText === "string" && rawText.trim()) {
-          return { data: JSON.parse(rawText) as T, model };
+          const cleaned = rawText
+            .trim()
+            .replace(/^```(?:json)?\s*/i, "")
+            .replace(/\s*```$/i, "")
+            .trim();
+          return { data: JSON.parse(cleaned) as T, model };
         }
       }
     } catch {

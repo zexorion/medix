@@ -1,12 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CameraIcon } from "@/components/icons";
 
 interface ConsentRequestModalProps {
-  patient: { id: string; full_name: string; file_no?: string | null } | null;
+  patient: {
+    id: string;
+    full_name: string;
+    file_no?: string | null;
+    consent_status?: "none" | "pending" | "active";
+  } | null;
   onClose: () => void;
   onAlreadyActive: (patientId: string) => void;
   onRequested: (patientId: string) => void;
+  onSubmitCode?: (code: string) => Promise<string | null>;
+  onOpenScanner?: () => void;
 }
 
 export function ConsentRequestModal({
@@ -14,6 +22,8 @@ export function ConsentRequestModal({
   onClose,
   onAlreadyActive,
   onRequested,
+  onSubmitCode,
+  onOpenScanner,
 }: ConsentRequestModalProps) {
   const [purpose, setPurpose] = useState("مراجعة التاريخ الطبي وكتابة روشتة");
   const [ttlMinutes, setTtlMinutes] = useState<5 | 15 | 60>(15);
@@ -21,7 +31,24 @@ export function ConsentRequestModal({
   const [error, setError] = useState("");
   const [waitingExpiresAt, setWaitingExpiresAt] = useState<string | null>(null);
   const [waitSeconds, setWaitSeconds] = useState<number>(0);
+  const [inlineCode, setInlineCode] = useState("");
+  const [inlineCodeError, setInlineCodeError] = useState("");
+  const [verifyingCode, setVerifyingCode] = useState(false);
 
+  // Reset all modal state whenever the target patient changes or modal closes
+  useEffect(() => {
+    setPurpose("مراجعة التاريخ الطبي وكتابة روشتة");
+    setTtlMinutes(15);
+    setSubmitting(false);
+    setError("");
+    setWaitingExpiresAt(null);
+    setWaitSeconds(0);
+    setInlineCode("");
+    setInlineCodeError("");
+    setVerifyingCode(false);
+  }, [patient?.id]);
+
+  // Countdown timer while waiting for patient approval
   useEffect(() => {
     if (!waitingExpiresAt) return;
     const tick = () => {
@@ -32,6 +59,30 @@ export function ConsentRequestModal({
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, [waitingExpiresAt]);
+
+  // Poll patient consent status while waiting so doctor is linked automatically upon approval
+  useEffect(() => {
+    if (!patient || (!waitingExpiresAt && patient.consent_status !== "pending")) return;
+    let cancelled = false;
+    const checkStatus = async () => {
+      try {
+        const resp = await fetch("/api/patients");
+        if (!resp.ok || cancelled) return;
+        const data = await resp.json();
+        const found = (data.patients || []).find((p: { id: string; consent_status?: string }) => p.id === patient.id);
+        if (!cancelled && found?.consent_status === "active") {
+          onAlreadyActive(patient.id);
+        }
+      } catch {
+        // Ignore transient polling errors
+      }
+    };
+    const id = setInterval(checkStatus, 3000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [patient, waitingExpiresAt, onAlreadyActive]);
 
   if (!patient) return null;
 
@@ -68,6 +119,28 @@ export function ConsentRequestModal({
     }
   }
 
+  async function handleInlineCodeSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!onSubmitCode) return;
+    const trimmed = inlineCode.trim();
+    if (!trimmed) {
+      setInlineCodeError("يرجى إدخال كود المشاركة (6 أرقام)");
+      return;
+    }
+    setVerifyingCode(true);
+    setInlineCodeError("");
+    try {
+      const errMsg = await onSubmitCode(trimmed);
+      if (errMsg) {
+        setInlineCodeError(errMsg);
+      } else {
+        onClose();
+      }
+    } finally {
+      setVerifyingCode(false);
+    }
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
@@ -100,23 +173,69 @@ export function ConsentRequestModal({
             <div className="rounded-xl border border-orange/30 bg-amber-50 p-4 text-center">
               <p className="text-sm font-bold text-orange">تم إرسال الطلب — في انتظار موافقة المريض</p>
               <p className="mt-1 text-xs text-body">
-                بمجرد ما المريض يوافق من تطبيقه، هيظهرله كود 6 أرقام و QR تقدر تدخلهم هنا.
+                بمجرد موافقة المريض من تطبيقه هيفتح الملف تلقائياً، أو أدخل كود 6 أرقام / امسح QR هنا.
               </p>
               <div dir="ltr" className="mt-3 font-mono text-2xl font-extrabold text-ink">
                 {String(Math.floor(waitSeconds / 60)).padStart(2, "0")}:
                 {String(waitSeconds % 60).padStart(2, "0")}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[44px] w-full rounded-xl bg-ink py-2.5 text-sm font-bold text-white hover:bg-body"
-            >
-              العودة لإدخال الكود أو متابعة القائمة
-            </button>
+
+            {onSubmitCode && (
+              <form onSubmit={handleInlineCodeSubmit} className="space-y-2">
+                <div className="flex gap-2">
+                  <input
+                    value={inlineCode}
+                    onChange={(e) => setInlineCode(e.target.value)}
+                    placeholder="كود 6 أرقام أو medix://share/..."
+                    className="min-h-[42px] flex-1 rounded-xl border border-line-strong bg-bg-soft px-3 text-sm"
+                  />
+                  <button
+                    type="submit"
+                    disabled={verifyingCode}
+                    className="min-h-[42px] rounded-xl bg-ink px-4 text-xs font-bold text-white hover:bg-body disabled:opacity-50"
+                  >
+                    {verifyingCode ? "جاري..." : "تفعيل"}
+                  </button>
+                </div>
+                {inlineCodeError && (
+                  <p role="alert" className="text-xs font-bold text-danger">
+                    {inlineCodeError}
+                  </p>
+                )}
+              </form>
+            )}
+
+            <div className="flex gap-2">
+              {onOpenScanner && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenScanner();
+                  }}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-ink bg-surface px-3 py-2 text-xs font-bold text-ink hover:bg-field"
+                >
+                  <CameraIcon className="h-4 w-4" /> مسح QR بالكاميرا
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="min-h-[44px] flex-1 rounded-xl bg-ink py-2.5 text-xs font-bold text-white hover:bg-body"
+              >
+                متابعة القائمة
+              </button>
+            </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+            {patient.consent_status === "pending" && (
+              <div className="rounded-xl border border-orange/30 bg-amber-50 p-3 text-xs font-bold text-orange">
+                يوجد طلب موافقة معلق لهذا المريض بالفعل. يمكنك انتظار موافقته أو إرسال طلب جديد.
+              </div>
+            )}
+
             <div>
               <label htmlFor="consent-purpose" className="mb-1 block text-xs font-bold text-ink">
                 سبب الطلب

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  CameraIcon,
   DocumentIcon,
   ScanIcon,
   SearchIcon,
@@ -18,6 +19,7 @@ import { Toast } from "@/components/Toast";
 import { ConsentRequestModal } from "@/components/doctor/ConsentRequestModal";
 import { PatientFileTabs } from "@/components/doctor/PatientFileTabs";
 import { PrescriptionForm } from "@/components/doctor/PrescriptionForm";
+import { QrScannerModal } from "@/components/doctor/QrScannerModal";
 import { DoctorPortalSkeleton } from "@/components/MedixSkeleton";
 import type {
   CarePlanExtraction,
@@ -42,6 +44,7 @@ export default function DoctorPage() {
   const [query, setQuery] = useState("");
   const [qrToken, setQrToken] = useState("");
   const [qrError, setQrError] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   const [consentTarget, setConsentTarget] = useState<PatientListItem | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<PatientFullRecord | null>(null);
@@ -58,9 +61,13 @@ export default function DoctorPage() {
   const [savedMsg, setSavedMsg] = useState("");
   const [consentError, setConsentError] = useState("");
   const [lastBlockedPatientId, setLastBlockedPatientId] = useState<string | null>(null);
-  const [shareToken, setShareToken] = useState<string | null>(null);
+  const [shareTokensByPatient, setShareTokensByPatient] = useState<Record<string, string>>({});
   const [consentExpiresAt, setConsentExpiresAt] = useState<string | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+
+  const activeShareToken = selectedRecord
+    ? shareTokensByPatient[selectedRecord.patient.id] || null
+    : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -107,20 +114,12 @@ export default function DoctorPage() {
     return () => clearInterval(id);
   }, [consentExpiresAt, selectedRecord]);
 
-  function handleUnauthorized() {
+  const handleUnauthorized = useCallback(() => {
     localStorage.removeItem("medix_user");
     router.push("/");
-  }
+  }, [router]);
 
-  function handleConsentExpired(pid?: string, msg = "انتهت مدة المشاركة أو تم إلغاؤها من المريض.") {
-    setSelectedRecord(null);
-    setShareToken(null);
-    setConsentExpiresAt(null);
-    setLastBlockedPatientId(pid || null);
-    setConsentError(msg);
-  }
-
-  async function refreshPatients() {
+  const refreshPatients = useCallback(async () => {
     const patResp = await fetch("/api/patients");
     if (patResp.status === 401) {
       handleUnauthorized();
@@ -130,13 +129,45 @@ export default function DoctorPage() {
       const d = await patResp.json();
       setPatients(d.patients || []);
     }
+  }, [handleUnauthorized]);
+
+  function closeConsultation() {
+    setSelectedRecord(null);
+    setConsentExpiresAt(null);
   }
+
+  function handleConsentExpired(pid?: string, msg = "انتهت مدة المشاركة أو تم إلغاؤها من المريض.") {
+    setSelectedRecord(null);
+    if (pid) {
+      setShareTokensByPatient((prev) => {
+        if (!(pid in prev)) return prev;
+        const next = { ...prev };
+        delete next[pid];
+        return next;
+      });
+    }
+    setConsentExpiresAt(null);
+    setLastBlockedPatientId(pid || null);
+    setConsentError(msg);
+    refreshPatients();
+  }
+
+  // Auto-refresh directory while any consent request is pending
+  useEffect(() => {
+    if (selectedRecord) return;
+    const hasPending = patients.some((p) => p.consent_status === "pending");
+    if (!hasPending) return;
+    const id = setInterval(() => {
+      refreshPatients();
+    }, 4000);
+    return () => clearInterval(id);
+  }, [selectedRecord, patients, refreshPatients]);
 
   async function startConsultation(pid: string, tokenOverride?: string, expiresOverride?: string) {
     setSavedMsg("");
     setConsentError("");
     setLastBlockedPatientId(null);
-    const activeToken = tokenOverride ?? shareToken;
+    const activeToken = tokenOverride ?? shareTokensByPatient[pid] ?? null;
     const headers: Record<string, string> = {};
     if (activeToken) headers["X-Share-Token"] = activeToken;
 
@@ -184,14 +215,14 @@ export default function DoctorPage() {
     setPlan(null);
   }
 
-  async function handleQrVerify(e: React.FormEvent) {
-    e.preventDefault();
+  async function verifyShareCode(rawCode: string): Promise<string | null> {
     setQrError("");
     setConsentError("");
-    const trimmed = qrToken.trim();
+    const trimmed = rawCode.trim();
     if (!trimmed) {
-      setQrError("يرجى إدخال كود المشاركة أو رمز QR");
-      return;
+      const msg = "يرجى إدخال كود المشاركة أو رمز QR";
+      setQrError(msg);
+      return msg;
     }
     const isSixDigitOrUri = /^\d{6}$/.test(trimmed) || trimmed.toLowerCase().startsWith("medix://share/");
     const endpoint = isSixDigitOrUri ? "/api/consent/redeem" : "/api/qr/verify";
@@ -202,23 +233,32 @@ export default function DoctorPage() {
     });
     if (r.status === 401) {
       handleUnauthorized();
-      return;
+      return "انتهت الجلسة";
     }
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
-      setQrError(d.message || d.error || "رمز غير صالح أو منتهي الصلاحية");
-      return;
+      const msg = d.message || d.error || "رمز غير صالح أو منتهي الصلاحية";
+      setQrError(msg);
+      return msg;
     }
-    setShareToken(d.share_token || null);
+    if (d.share_token && d.patient_id) {
+      setShareTokensByPatient((prev) => ({ ...prev, [d.patient_id]: d.share_token }));
+    }
     setQrToken("");
     await refreshPatients();
-    startConsultation(d.patient_id, d.share_token, d.expires_at);
+    await startConsultation(d.patient_id, d.share_token, d.expires_at);
+    return null;
+  }
+
+  async function handleQrVerify(e: React.FormEvent) {
+    e.preventDefault();
+    await verifyShareCode(qrToken);
   }
 
   async function runSafetyCheck(medsText = proposedMeds) {
     if (!selectedRecord || !medsText.trim()) return;
     const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (shareToken) headers["X-Share-Token"] = shareToken;
+    if (activeShareToken) headers["X-Share-Token"] = activeShareToken;
     const r = await fetch("/api/ai/check-meds", {
       method: "POST",
       headers,
@@ -250,7 +290,7 @@ export default function DoctorPage() {
   async function saveVisit() {
     if (!selectedRecord || !doctor) return;
     const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (shareToken) headers["X-Share-Token"] = shareToken;
+    if (activeShareToken) headers["X-Share-Token"] = activeShareToken;
     const r = await fetch("/api/visits", {
       method: "POST",
       headers,
@@ -279,7 +319,7 @@ export default function DoctorPage() {
     }
     if (r.ok) {
       setSavedMsg("تم اعتماد وحفظ الزيارة الطبية في سجل المريض بنجاح (العملية متسجلة في سجل وصول المريض).");
-      setSelectedRecord(null);
+      closeConsultation();
     }
   }
 
@@ -323,7 +363,7 @@ export default function DoctorPage() {
               icon: <UsersIcon size="small" />,
               badge: patients.length,
               active: !selectedRecord,
-              onClick: () => setSelectedRecord(null),
+              onClick: closeConsultation,
             },
           ],
         },
@@ -344,14 +384,14 @@ export default function DoctorPage() {
       mobileItems={
         selectedRecord
           ? [
-              { id: "m-dir", label: "المرضى", icon: <UsersIcon size="small" />, onClick: () => setSelectedRecord(null) },
+              { id: "m-dir", label: "المرضى", icon: <UsersIcon size="small" />, onClick: closeConsultation },
               { id: "m-s1", label: "الملف", icon: <SparkIcon className="h-4 w-4" />, active: step === 1, onClick: () => setStep(1) },
               { id: "m-s2", label: "الملاحظات", icon: <DocumentIcon size="small" />, active: step === 2, onClick: () => setStep(2) },
               { id: "m-s3", label: "الروشتة", icon: <ShieldDoneIcon size="small" />, active: step === 3, onClick: () => setStep(3) },
               { id: "m-s4", label: "الحفظ", icon: <VoiceIcon size="small" />, active: step === 4, onClick: () => setStep(4) },
             ]
           : [
-              { id: "m-dir", label: "دليل المرضى", icon: <UsersIcon size="small" />, active: true, onClick: () => setSelectedRecord(null) },
+              { id: "m-dir", label: "دليل المرضى", icon: <UsersIcon size="small" />, active: true, onClick: closeConsultation },
             ]
       }
       searchRecords={patients.map((p) => ({
@@ -368,7 +408,14 @@ export default function DoctorPage() {
           variant="error"
           message={consentError}
           actionLabel={blockedPatient ? "طلب موافقة جديدة" : undefined}
-          onAction={blockedPatient ? () => setConsentTarget(blockedPatient) : undefined}
+          onAction={
+            blockedPatient
+              ? () => {
+                  setConsentError("");
+                  setConsentTarget(blockedPatient);
+                }
+              : undefined
+          }
           onClose={() => setConsentError("")}
         />
 
@@ -390,16 +437,27 @@ export default function DoctorPage() {
 
               <form onSubmit={handleQrVerify} className="rounded-2xl border border-line bg-surface p-5 shadow-xs">
                 <label htmlFor="qr-token-input" className="mb-2 flex items-center gap-2 font-bold text-ink">
-                  <ScanIcon className="text-signal-strong" /> إدخال كود المشاركة (6 أرقام) أو QR
+                  <ScanIcon className="text-signal-strong" /> إدخال كود المشاركة (6 أرقام) أو مسح QR
                 </label>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <input
                     id="qr-token-input"
                     value={qrToken}
                     onChange={(e) => setQrToken(e.target.value)}
                     placeholder="أدخل كود 6 أرقام أو medix://share/..."
-                    className="min-h-[44px] flex-1 rounded-xl border border-line-strong bg-bg-soft px-3.5 py-2 text-sm"
+                    className="min-h-[44px] min-w-[180px] flex-1 rounded-xl border border-line-strong bg-bg-soft px-3.5 py-2 text-sm"
                   />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQrError("");
+                      setScannerOpen(true);
+                    }}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-ink bg-surface px-3.5 py-2 text-sm font-bold text-ink hover:bg-field"
+                    title="مسح QR بالكاميرا"
+                  >
+                    <CameraIcon className="h-4 w-4" /> مسح بالكاميرا
+                  </button>
                   <button type="submit" className="min-h-[44px] rounded-xl bg-ink px-5 py-2 text-sm font-bold text-white hover:bg-body">
                     فتح
                   </button>
@@ -439,6 +497,24 @@ export default function DoctorPage() {
                       <button onClick={() => startConsultation(p.id)} className="min-h-[44px] w-full rounded-xl bg-ink py-2 text-sm font-bold text-white hover:bg-body">
                         فتح الملف الطبي
                       </button>
+                    ) : p.consent_status === "pending" ? (
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => {
+                            setQrError("");
+                            setScannerOpen(true);
+                          }}
+                          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-ink px-3 py-2 text-xs font-bold text-white hover:bg-body"
+                        >
+                          <CameraIcon className="h-4 w-4" /> مسح QR
+                        </button>
+                        <button
+                          onClick={() => setConsentTarget(p)}
+                          className="min-h-[44px] flex-1 rounded-xl border border-ink bg-surface px-3 py-2 text-xs font-bold text-ink hover:bg-field"
+                        >
+                          متابعة / كود
+                        </button>
+                      </div>
                     ) : (
                       <button onClick={() => setConsentTarget(p)} className="min-h-[44px] w-full rounded-xl border border-ink bg-surface py-2 text-sm font-bold text-ink hover:bg-field">
                         طلب موافقة المريض
@@ -491,10 +567,7 @@ export default function DoctorPage() {
                   </span>
                 )}
                 <button
-                  onClick={() => {
-                    setSelectedRecord(null);
-                    setConsentExpiresAt(null);
-                  }}
+                  onClick={closeConsultation}
                   className="min-h-[40px] rounded-xl border border-line px-3.5 py-1.5 text-sm font-bold hover:bg-field"
                 >
                   العودة للدليل
@@ -554,7 +627,7 @@ export default function DoctorPage() {
               <div className="space-y-4">
                 <PrescriptionForm
                   patientId={selectedRecord.patient.id}
-                  shareToken={shareToken}
+                  shareToken={activeShareToken}
                   onConsentExpired={() => handleConsentExpired(selectedRecord.patient.id)}
                   onSaved={(msg) => setSavedMsg(msg)}
                 />
@@ -665,10 +738,26 @@ export default function DoctorPage() {
         onClose={() => setConsentTarget(null)}
         onAlreadyActive={(pid) => {
           setConsentTarget(null);
+          refreshPatients();
           startConsultation(pid);
         }}
         onRequested={() => {
           refreshPatients();
+        }}
+        onSubmitCode={verifyShareCode}
+        onOpenScanner={() => {
+          setQrError("");
+          setScannerOpen(true);
+        }}
+      />
+
+      <QrScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScan={(decoded) => {
+          setScannerOpen(false);
+          setQrToken(decoded);
+          verifyShareCode(decoded);
         }}
       />
     </MedixNav>

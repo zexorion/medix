@@ -64,6 +64,16 @@ function matchesSearch(haystack: string, query: string): boolean {
   return terms.every((t) => normHaystack.includes(t));
 }
 
+export interface NavNotification {
+  id: string;
+  title: string;
+  body: string;
+  time?: string;
+  type?: "info" | "warning" | "danger" | "success";
+  unread?: boolean;
+  onClick?: () => void;
+}
+
 export type DockItem = NavItem;
 
 interface MedixNavProps {
@@ -79,6 +89,8 @@ interface MedixNavProps {
   mobileItems?: NavItem[];
   searchRecords?: SearchRecordItem[];
   dockBadge?: string | number;
+  notifications?: NavNotification[];
+  onMarkAllRead?: () => void;
   children?: React.ReactNode;
 }
 
@@ -94,6 +106,8 @@ export function MedixNav({
   dockItems,
   mobileItems,
   searchRecords,
+  notifications,
+  onMarkAllRead,
   children,
 }: MedixNavProps) {
   const [dark, setDark] = useState(false);
@@ -581,11 +595,13 @@ export function MedixNav({
                 <BellIcon className="h-[18px] w-[18px] shrink-0 text-muted group-hover:text-ink" />
                 {!isCollapsed && <span>الإشعارات</span>}
               </span>
-              {!isCollapsed && (
-                <span className="min-w-[22px] rounded-full bg-signal px-1.5 py-0.5 text-center font-[family-name:var(--font-figtree)] text-[11px] font-extrabold leading-tight text-[#171717]">
-                  1
-                </span>
-              )}
+              {!isCollapsed &&
+                notifications &&
+                notifications.filter((n) => n.unread !== false).length > 0 && (
+                  <span className="min-w-[22px] rounded-full bg-signal px-1.5 py-0.5 text-center font-[family-name:var(--font-figtree)] text-[11px] font-extrabold leading-tight text-[#171717]">
+                    {notifications.filter((n) => n.unread !== false).length}
+                  </span>
+                )}
             </button>
             {isCollapsed && hoveredId === "__notif" && (
               <div className="pointer-events-none absolute top-1/2 right-full z-50 mr-3 -translate-y-1/2 whitespace-nowrap rounded-lg border border-line/60 bg-surface px-2.5 py-1 text-xs font-semibold text-ink shadow-lg">
@@ -952,26 +968,81 @@ export function MedixNav({
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setNotifOpen(false)}
-                  aria-label="إغلاق الإشعارات"
-                  className="grid h-7 w-7 place-items-center rounded-lg text-sm font-bold text-muted transition-colors hover:bg-field hover:text-ink"
-                >
-                  ✕
-                </button>
+                <div className="flex items-center gap-2">
+                  {onMarkAllRead &&
+                    notifications &&
+                    notifications.some((n) => n.unread !== false) && (
+                      <button
+                        type="button"
+                        onClick={onMarkAllRead}
+                        className="rounded-lg px-2 py-1 text-[11px] font-bold text-signal-strong transition-colors hover:bg-signal-tint"
+                      >
+                        تحديد الكل كمقروء
+                      </button>
+                    )}
+                  <button
+                    type="button"
+                    onClick={() => setNotifOpen(false)}
+                    aria-label="إغلاق الإشعارات"
+                    className="grid h-7 w-7 place-items-center rounded-lg text-sm font-bold text-muted transition-colors hover:bg-field hover:text-ink"
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
 
-              <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
-                <div className="rounded-xl border border-signal/35 bg-signal-tint/40 px-3 py-2.5 text-right">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-ink">جاهز لاستقبال التنبيهات</span>
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-signal-strong" />
+              <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
+                {notifications && notifications.length > 0 ? (
+                  notifications.map((n) => {
+                    const tone =
+                      n.type === "danger"
+                        ? "border-danger/35 bg-red-50/70"
+                        : n.type === "warning"
+                          ? "border-orange/35 bg-amber-50/70"
+                          : n.type === "success"
+                            ? "border-ok/35 bg-emerald-50/70"
+                            : "border-signal/35 bg-signal-tint/40";
+                    const dot =
+                      n.type === "danger"
+                        ? "bg-danger"
+                        : n.type === "warning"
+                          ? "bg-orange"
+                          : "bg-signal-strong";
+                    return (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => {
+                          n.onClick?.();
+                          setNotifOpen(false);
+                        }}
+                        className={`w-full rounded-xl border px-3 py-2.5 text-right transition-opacity hover:opacity-90 ${tone} ${
+                          n.unread === false ? "opacity-70" : ""
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-ink">{n.title}</span>
+                          {n.unread !== false && (
+                            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
+                          )}
+                        </div>
+                        <p className="mt-1 text-[11px] leading-relaxed text-muted">{n.body}</p>
+                        {n.time && (
+                          <p dir="ltr" className="mt-1 text-[10px] font-medium text-faint">
+                            {n.time}
+                          </p>
+                        )}
+                      </button>
+                    );
+                  })
+                ) : (
+                  <div className="rounded-xl border border-line/60 bg-field/50 px-3 py-4 text-center">
+                    <p className="text-xs font-bold text-ink">لا توجد إشعارات جديدة</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                      ستظهر هنا إشعارات طلبات الموافقة من الأطباء، تنبيهات انتهاء مدة المشاركة، وتحديثات السجل الطبي.
+                    </p>
                   </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-muted">
-                    ستظهر هنا إشعارات طلبات الموافقة من الأطباء، تنبيهات انتهاء مدة المشاركة، وتحديثات السجل الطبي.
-                  </p>
-                </div>
+                )}
               </div>
             </motion.aside>
           </>

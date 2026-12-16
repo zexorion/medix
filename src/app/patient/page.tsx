@@ -483,29 +483,30 @@ export default function PatientPage() {
       ]}
     >
 
-      <main className="mx-auto grid max-w-7xl gap-6 px-4 pt-4 pb-8 lg:grid-cols-12">
+      <main className="mx-auto grid max-w-7xl gap-6 overflow-x-clip px-4 pt-2 pb-8 lg:grid-cols-12 lg:pt-0">
         {/* ── Left/Start Profile Sidebar (single main scrollbar, clean sticky below header) ── */}
-        <aside className="lg:sticky lg:top-15 lg:col-span-5 lg:self-start">
-          <div className="flex flex-col space-y-3.5">
-            <div
-              style={{ backgroundImage: getPatientAvatarGradient(record) }}
-              title={
-                record.total_iv_fluids_ml > 2000 || record.lab_tests.some((l) => l.status === "critical")
-                  ? "حالة تتطلب انتباهاً (قيم حرجة أو سوائل مرتفعة)"
-                  : patient.full_name
-              }
-              className="h-12 w-12 shrink-0 rounded-full shadow-sm ring-2 ring-surface"
-            />
-
+        <aside className="min-w-0 lg:sticky lg:top-11 lg:col-span-5 lg:max-h-[calc(100vh-9.5rem)] lg:self-start lg:overflow-x-hidden lg:overflow-y-auto">
+          <div className="flex min-h-0 flex-col space-y-2.5">
             <div className="shrink-0 space-y-2">
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h1 className="text-lg font-extrabold text-ink">{patient.full_name}</h1>
-                  <p dir="ltr" className="mt-0.5 w-fit font-[family-name:var(--font-figtree)] text-xs font-normal text-muted">
-                    {patient.phone || "0101 234 5678"}
-                  </p>
+                <div className="flex items-center gap-2.5">
+                  <div
+                    style={{ backgroundImage: getPatientAvatarGradient(record) }}
+                    title={
+                      record.total_iv_fluids_ml > 2000 || record.lab_tests.some((l) => l.status === "critical")
+                        ? "حالة تتطلب انتباهاً (قيم حرجة أو سوائل مرتفعة)"
+                        : patient.full_name
+                    }
+                    className="h-10 w-10 shrink-0 rounded-full shadow-sm ring-2 ring-surface"
+                  />
+                  <div>
+                    <h1 className="text-base font-extrabold leading-tight text-ink">{patient.full_name}</h1>
+                    <p dir="ltr" className="mt-0.5 w-fit font-[family-name:var(--font-figtree)] text-xs font-normal text-muted">
+                      {patient.phone || "0101 234 5678"}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -551,7 +552,7 @@ export default function PatientPage() {
             </div>
 
             {/* 3-Column Metric Row */}
-            <div className="grid shrink-0 grid-cols-3 gap-3 border-y border-line py-2.5">
+            <div className="grid shrink-0 grid-cols-3 gap-3 border-y border-line py-2">
               <div>
                 <div className="text-xs font-medium text-muted">الأدوية الحالية</div>
                 <div className="mt-1 font-[family-name:var(--font-figtree)] text-sm font-bold text-ink">
@@ -573,7 +574,7 @@ export default function PatientPage() {
             </div>
 
             {/* Medical Activity Heatmap */}
-            <div className="rounded-2xl border border-line bg-surface p-3.5 shadow-xs">
+            <div className="shrink-0 rounded-2xl border border-line bg-surface p-3 shadow-xs">
               <ActivityHeatmap
                 days={heatmapDays}
                 label="النشاط الطبي للمريض"
@@ -591,9 +592,9 @@ export default function PatientPage() {
             </div>
 
             {/* Patient-Scoped Clinical Copilot (Modern Compact AI Chat) */}
-            <div className="flex h-[380px] flex-col overflow-hidden rounded-2xl border border-line/60 bg-surface">
+            <div className="flex h-[320px] min-h-0 shrink-0 flex-col overflow-hidden rounded-2xl border border-line/60 bg-surface lg:h-[clamp(220px,calc(100vh-33rem),320px)]">
               {/* Minimal Header */}
-              <div className="flex items-center justify-between border-b border-line/40 px-4 py-2.5">
+              <div className="flex items-center justify-between border-b border-line/40 px-4 py-2">
                 <div className="flex items-center gap-2">
                   <SparkIcon className="h-4 w-4 text-signal" />
                   <span className="text-xs font-extrabold text-ink">المساعد الطبي الذكي</span>
@@ -648,7 +649,7 @@ export default function PatientPage() {
                   e.preventDefault();
                   handleChatAsk(chatInput);
                 }}
-                className="p-3 pt-1"
+                className="p-2.5 pt-1"
               >
                 <div className="flex items-center gap-2 rounded-2xl border border-line/70 bg-bg-soft px-3 py-1.5 transition-colors focus-within:border-line-strong">
                   <input
@@ -681,7 +682,7 @@ export default function PatientPage() {
         </aside>
 
         {/* ── Right/End Main Column: Vertical Timeline ── */}
-        <section className="lg:col-span-7 lg:min-h-[calc(100vh-8.5rem)]">
+        <section className="min-w-0 lg:col-span-7 lg:min-h-[calc(100vh-8.5rem)]">
           {(pendingRequests.length > 0 || activeConsents.length > 0) && (
             <div className="mb-5 space-y-3">
               {pendingRequests.map((req) => {
